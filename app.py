@@ -36,6 +36,8 @@ CYAN = '#38BDF8'
 GOLD = '#A38600'
 INK = '#172033'
 MUTED = '#546179'
+TITLE_COUNT_LABEL = 'Cantidad de títulos'
+POPULARITY_LABEL = 'Popularidad mediana (índice)'
 
 st.set_page_config(page_title='StreamView | Analytics', page_icon='📊', layout='wide',
                    initial_sidebar_state='collapsed')
@@ -287,7 +289,8 @@ def ranking_heading(data: pd.DataFrame, category: str, value: str, purpose: str,
     return chart_heading(purpose, f'{subject} · {result} {unit}')
 
 
-def bars(data: pd.DataFrame, category: str, value: str, title: str,
+def bars(data: pd.DataFrame, category: str, value: str, title: str, *,
+         category_label: str, value_label: str,
          horizontal: bool = True, height: int = 365, n: int = 10,
          precision: int = 0, active: str | None = None, sample: str | None = None) -> go.Figure:
     top = data.dropna(subset=[value]).nlargest(n, value)
@@ -305,17 +308,17 @@ def bars(data: pd.DataFrame, category: str, value: str, title: str,
                              marker_color=colors,text=labels,textposition='outside',
                              cliponaxis=False,customdata=top[sample] if sample else None,
                              hovertemplate='<b>%{y}</b><br>Valor: %{x:,.2f}'+sample_hover+'<extra></extra>'))
-        fig.update_xaxes(rangemode='tozero',title=None)
-        fig.update_yaxes(showgrid=False,type='category')
-        return configure(fig,title,height,l=155,r=78,b=40)
+        fig.update_xaxes(rangemode='tozero',title_text=value_label,title_standoff=8)
+        fig.update_yaxes(showgrid=False,type='category',title_text=category_label,title_standoff=8)
+        return configure(fig,title,height,l=55,r=56,b=62)
     labels=[decimal(x,precision) if precision else number(x) for x in top[value]]
     fig=go.Figure(go.Bar(x=top[category],y=top[value],marker_color=colors,
                          text=labels,textposition='outside',cliponaxis=False,
                          customdata=top[sample] if sample else None,
                          hovertemplate='<b>%{x}</b><br>Valor: %{y:,.2f}'+sample_hover+'<extra></extra>'))
-    fig.update_yaxes(rangemode='tozero')
-    fig.update_xaxes(tickangle=-28,type='category')
-    return configure(fig,title,height,l=50,r=30,b=85)
+    fig.update_yaxes(rangemode='tozero',title_text=value_label,title_standoff=8)
+    fig.update_xaxes(tickangle=-28,type='category',title_text=category_label,title_standoff=8)
+    return configure(fig,title,height,l=57,r=30,b=102)
 
 
 def donut(df: pd.DataFrame) -> go.Figure:
@@ -345,6 +348,7 @@ def country_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
     countries = country_aggregates(base_df)
     title=ranking_heading(countries,'country_principal','contenidos','Detectar concentración por país','títulos')
     fig=bars(countries,'country_principal','contenidos',title,
+             category_label='País principal',value_label=TITLE_COUNT_LABEL,
              height=385,n=10,active=active)
     # Con selección por puntos, el modo de arrastre «select» desactiva la selección con clic.
     for trace in fig.data:
@@ -374,12 +378,13 @@ def map_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
     if countries.empty:
         return no_data(title,height=385)
     fig=px.scatter_geo(countries,locations='iso',locationmode='ISO-3',size='contenidos',
-                       hover_name='country_principal',custom_data=['country_principal'],
+                       hover_name='country_principal',custom_data=['country_principal','contenidos'],
                        projection='natural earth',size_max=30,
                        color_discrete_sequence=[BLUE])
     marker_colors=[VIOLET if active and name==active else BLUE for name in countries.country_principal]
     fig.update_traces(marker=dict(color=marker_colors,opacity=.82,line=dict(color=NIGHT,width=.9)),
-                      hovertemplate='<b>%{customdata[0]}</b><br>Selecciona el país<extra></extra>')
+                      hovertemplate='<b>%{customdata[0]}</b><br>%{customdata[1]:,} títulos<br>'
+                                    'Selecciona el país<extra></extra>')
     fig.update_geos(showcoastlines=True,coastlinecolor='#BDD0E8',showcountries=True,
                     countrycolor='#B6CAE1',showland=True,landcolor='#D1E8DD',
                     showocean=True,oceancolor='#A8D3F5',showlakes=False,
@@ -409,8 +414,8 @@ def quadrant(g: pd.DataFrame) -> go.Figure:
     if len(g) > 1:
         fig.add_hline(y=g.popularidad_mediana.median(),line_dash='dot',line_color='#9B84B5',line_width=1.5)
         fig.add_vline(x=g.contenidos.median(),line_dash='dot',line_color='#9B84B5',line_width=1.5)
-    fig.update_xaxes(title='Cantidad de títulos',rangemode='tozero')
-    fig.update_yaxes(title='Popularidad mediana',rangemode='tozero')
+    fig.update_xaxes(title=TITLE_COUNT_LABEL,rangemode='tozero')
+    fig.update_yaxes(title=POPULARITY_LABEL,rangemode='tozero')
     detail='Poca oferta y alta popularidad orientan qué probar' if len(g)>1 else 'La selección muestra un solo género'
     return configure(fig,chart_heading(title,detail),height=365,l=60,r=25,b=60)
 
@@ -443,8 +448,8 @@ def priority_chart(o: pd.DataFrame) -> go.Figure:
                       '<br>Títulos valorados: %{customdata[3]:,}'
                       '<br>Foco: %{customdata[4]}<extra></extra>'
     ))
-    fig.update_xaxes(title='Popularidad mediana',rangemode='tozero')
-    fig.update_yaxes(showgrid=False)
+    fig.update_xaxes(title=POPULARITY_LABEL,rangemode='tozero')
+    fig.update_yaxes(title='Género principal',showgrid=False)
     return configure(fig,title,height=385,l=150,r=143,b=60)
 
 
@@ -457,8 +462,8 @@ def financial_chart(fin: pd.DataFrame) -> go.Figure:
                          marker_color=BLUE,text=[decimal(v,1)+'×' for v in top.multiplo],
                          textposition='outside',cliponaxis=False,
                          hovertemplate='<b>%{y}</b><br>Recaudación / presupuesto: %{x:.2f}×<extra></extra>'))
-    fig.update_yaxes(showgrid=False)
-    fig.update_xaxes(title='Recaudación / presupuesto de producción (veces)',rangemode='tozero')
+    fig.update_yaxes(title='Película',showgrid=False)
+    fig.update_xaxes(title='Recaudación / presupuesto (×)',rangemode='tozero')
     return configure(fig,chart_heading(title,'Los ocho múltiplos más altos de la muestra'),height=385,l=170,r=52,b=58)
 
 
@@ -622,6 +627,7 @@ if view=='Resumen Ejecutivo':
             gg=genre_aggregates(filtered)
             title=ranking_heading(gg,'genre_principal','contenidos','Medir la concentración de la oferta','títulos')
             st.plotly_chart(bars(gg,'genre_principal','contenidos',title,
+                                 category_label='Género principal',value_label=TITLE_COUNT_LABEL,
                                  height=385),use_container_width=True,config={'displayModeBar':False})
     with c:
         with st.container(key='chart_countries'):
@@ -674,6 +680,7 @@ elif view=='Potencial de contenido':
         with st.container(key='chart_popularity'):
             title=ranking_heading(g,'genre_principal','popularidad_mediana','Detectar géneros con visibilidad','de mediana',2)
             st.plotly_chart(bars(g,'genre_principal','popularidad_mediana',title,
+                                 category_label='Género principal',value_label=POPULARITY_LABEL,
                                  horizontal=False,precision=1,height=385,sample='titulos_con_popularidad'),
                             use_container_width=True,config={'displayModeBar':False})
     with two:
@@ -686,6 +693,7 @@ elif view=='Potencial de contenido':
         with st.container(key='chart_rating'):
             title=ranking_heading(g,'genre_principal','valoracion_mediana','Comparar la recepción por género','de mediana',2)
             st.plotly_chart(bars(g,'genre_principal','valoracion_mediana',title,
+                                 category_label='Género principal',value_label='Valoración mediana (0–10)',
                                  precision=2,height=385,sample='titulos_valorados'),
                             use_container_width=True,config={'displayModeBar':False})
 
@@ -695,13 +703,15 @@ elif view=='Potencial de contenido':
             title=ranking_heading(langs,'idioma_etiqueta','popularidad_mediana','Explorar oportunidades por idioma','de mediana',2)
             st.plotly_chart(bars(langs,'idioma_etiqueta','popularidad_mediana',
                                  title,
+                                 category_label='Idioma original',value_label=POPULARITY_LABEL,
                                  horizontal=False,precision=1,height=365,sample='titulos_con_popularidad'),
                             use_container_width=True,config={'displayModeBar':False})
     with right:
         with st.container(key='chart_scatter'):
             st.plotly_chart(quadrant(g),use_container_width=True,
                             config={'displayModeBar':False})
-    st.markdown('<div class="sv-mini">📍 El mapa utiliza el país principal informado para cada título. El país se puede seleccionar desde el mapa o desde el filtro superior.</div>',unsafe_allow_html=True)
+    st.markdown('<div class="sv-mini">📍 El tamaño de cada círculo representa la cantidad de títulos '
+                'por país principal. Selecciona el país desde el mapa o el filtro superior.</div>',unsafe_allow_html=True)
 
     with st.expander('Ver todos los géneros e idiomas de la selección',expanded=False):
         st.dataframe(g[['genre_principal','contenidos','popularidad_mediana','valoracion_mediana',
