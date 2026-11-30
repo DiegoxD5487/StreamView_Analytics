@@ -13,3 +13,7 @@ __pycache__/
 # Archivos temporales
 .DS_Store
 Thumbs.db
+~$*.docx
+
+# Skills locales
+.agents/skills/edit-docx/

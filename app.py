@@ -13,7 +13,8 @@ import plotly.graph_objects as go
 import pycountry
 import streamlit as st
 
-from core import load_data, filter_data, portfolio_metrics, genre_aggregates, country_aggregates, valid_ratings
+from core import (load_data, filter_data, portfolio_metrics, genre_aggregates,
+                  country_aggregates, valid_ratings, COUNTRY_EN)
 from analytics import (
     most_common_genre, most_common_country, opportunities,
     comparable_movies, languages_for_chart, genre_evidence,
@@ -280,8 +281,6 @@ def ranking_heading(data: pd.DataFrame, category: str, value: str, purpose: str,
     if leaders.empty:
         return purpose
     leader = str(leaders.iloc[0])
-    if leader == 'United States of America':
-        leader = 'Estados Unidos'
     subject = leader if len(leaders) == 1 else f'{number(len(leaders))} categorías empatadas'
     result = decimal(maximum,precision) if precision else number(maximum)
     return chart_heading(purpose, f'{subject} · {result} {unit}')
@@ -354,12 +353,13 @@ def country_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
 
 
 def country_iso3(name: str) -> str | None:
+    english = COUNTRY_EN.get(name, name)
     aliases={'United States of America':'USA','South Korea':'KOR','Russia':'RUS',
              'Turkey':'TUR','Palestinian Territory':'PSE','Macedonia':'MKD','Cote D\'Ivoire':'CIV'}
-    if name in aliases:
-        return aliases[name]
+    if english in aliases:
+        return aliases[english]
     try:
-        return pycountry.countries.lookup(name).alpha_3
+        return pycountry.countries.lookup(english).alpha_3
     except LookupError:
         return None
 
@@ -651,16 +651,7 @@ if view=='Resumen Ejecutivo':
         st.dataframe(tbl,use_container_width=True,hide_index=True)
 
 elif view=='Potencial de contenido':
-    controls=st.columns(2,gap='medium')
-    with controls[0]:
-        min_genre=st.select_slider('Títulos mínimos por género',
-                                   options=[1,25,50,100,200,400],value=1,
-                                   help='Ajuste para explorar los gráficos de esta vista.')
-    with controls[1]:
-        min_language=st.select_slider('Títulos mínimos por idioma',
-                                      options=[1,10,20,30,50,100],value=30)
-
-    g=genre_evidence(filtered,min_titles=min_genre)
+    g=genre_evidence(filtered)
     g=g.loc[g['genre_principal'].ne('Unknown')]
     st.markdown('<div class="sv-mini">La popularidad viene del catálogo. Los votos solo dan contexto a la valoración. '
                 f'Géneros con nombre en esta vista: <strong>{number(len(g))}</strong>.</div>',
@@ -687,7 +678,7 @@ elif view=='Potencial de contenido':
 
     left,right=st.columns([1.15,1],gap='medium')
     with left:
-        langs=languages_for_chart(filtered,min_titles=min_language)
+        langs=languages_for_chart(filtered)
         with st.container(key='chart_languages'):
             title=ranking_heading(langs,'idioma_etiqueta','popularidad_mediana','Explorar oportunidades por idioma','de mediana',2)
             st.plotly_chart(bars(langs,'idioma_etiqueta','popularidad_mediana',
@@ -706,7 +697,7 @@ elif view=='Potencial de contenido':
         if not ranked.empty:
             high=ranked.iloc[0]
             insight('EVIDENCIA PARA PROGRAMACIÓN Y CONTENIDOS',
-                    f'Entre los géneros que cumplen los filtros de muestra, '
+                    f'En la selección activa, '
                     f'{high["genre_principal"]} registra la mayor popularidad mediana '
                     f'({decimal(high["popularidad_mediana"],1)}), con {number(high["contenidos"])} títulos '
                     f'y una valoración mediana de {decimal(high["valoracion_mediana"],2)} '

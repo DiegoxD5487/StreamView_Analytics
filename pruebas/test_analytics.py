@@ -5,8 +5,8 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from core import load_data, filter_data, portfolio_metrics
 from analytics import (opportunities,comparable_movies,languages_for_chart,
-                       most_common_genre,most_common_country,genre_decision_matrix,
-                       financial_comparison_metrics)
+                       most_common_genre,most_common_country,genre_evidence,
+                       genre_decision_matrix,financial_comparison_metrics)
 ROOT=Path(__file__).resolve().parents[1]
 
 class TestAnalytics(unittest.TestCase):
@@ -15,10 +15,10 @@ class TestAnalytics(unittest.TestCase):
         cls.df=load_data(ROOT/'datos'/'STREAMVIEW_POWERBI.csv')
     def test_top_categories(self):
         self.assertEqual(most_common_genre(self.df)[0],'Drama')
-        self.assertEqual(most_common_country(self.df)[0],'United States of America')
+        self.assertEqual(most_common_country(self.df)[0],'Estados Unidos')
     def test_country_changes_other_metrics(self):
-        one=filter_data(self.df,country='Japan')
-        two=filter_data(self.df,country='United States of America')
+        one=filter_data(self.df,country='Japón')
+        two=filter_data(self.df,country='Estados Unidos')
         self.assertTrue(0<len(one)<len(self.df))
         self.assertTrue(0<len(two)<len(self.df))
         self.assertNotEqual(portfolio_metrics(one)['total'],portfolio_metrics(two)['total'])
@@ -33,10 +33,14 @@ class TestAnalytics(unittest.TestCase):
         self.assertTrue((films['vote_count']>=100).all())
         self.assertLess(float(films['multiplo'].max()),1000)
         self.assertTrue(self.df.equals(original))
-    def test_minimum_language_sample(self):
-        l=languages_for_chart(self.df,min_titles=30)
-        self.assertTrue((l.contenidos>=30).all())
-        self.assertTrue(l.idioma_etiqueta.str.contains(r'\(').all())
+    def test_all_languages_and_genres_in_content_potential(self):
+        langs=languages_for_chart(self.df)
+        expected_langs=self.df.loc[self.df['language'].ne('No informado'),'language'].nunique()
+        self.assertEqual(len(langs),expected_langs)
+        self.assertTrue(langs.idioma_etiqueta.str.contains(r'\(').all())
+        genres=genre_evidence(self.df)
+        expected_genres=self.df.loc[self.df['genre_principal'].ne('No informado'),'genre_principal'].nunique()
+        self.assertEqual(len(genres),expected_genres)
 
     def test_decision_matrix_uses_title_medians(self):
         sample = self.df.head(6).assign(

@@ -41,6 +41,10 @@ class TestStreamView(unittest.TestCase):
         self.assertEqual(len(filter_data(self.df, types=["TV Show"])), 15991)
         self.assertEqual(len(filter_data(self.df, types=[])), 0)
         self.assertGreater(len(filter_data(self.df, years=(2010, 2010))), 0)
+        self.assertGreater(len(filter_data(self.df, country="Japón")), 0)
+        self.assertGreater(len(filter_data(self.df, country="Canadá")), 0)
+        self.assertNotIn("Japan", set(self.df["country_principal"].unique()))
+        self.assertNotIn("Canada", set(self.df["country_principal"].unique()))
 
     def test_ratings_require_votes_and_a_valid_score(self):
         sample = self.df.head(6).assign(

@@ -49,7 +49,7 @@ Es importante considerar que:
 - La **popularidad** y la **valoración** son indicadores presentes en el dataset; no representan reproducciones, tiempo de visualización ni retención real de suscriptores.
 - Para las comparaciones por género y país se utiliza una **categoría principal por título**. Esto simplifica los gráficos, pero no refleja todas las categorías asociadas a cada obra.
 - Los análisis financieros se limitan a películas con datos suficientes. La relación **recaudación/presupuesto** es un múltiplo bruto, no una medida de ganancias netas ni de rentabilidad de la plataforma.
-- La vista de exploración permite ajustar el tamaño mínimo de los grupos. En la matriz editorial, los votos documentan el respaldo de la valoración y todos los géneros con nombre y dato de popularidad entran en la comparación.
+- En **Potencial de contenido** se incluyen todos los datos del universo filtrado para géneros e idiomas, sin recortes por cantidad mínima o máxima de títulos. En la matriz editorial, los votos documentan el respaldo de la valoración y todos los géneros con nombre y dato de popularidad entran en la comparación.
 
 Por estas razones, las recomendaciones del dashboard se plantean como **orientaciones para la evaluación de alternativas**, no como decisiones automáticas ni resultados comerciales comprobados.
 

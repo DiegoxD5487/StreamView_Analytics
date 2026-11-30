@@ -68,8 +68,8 @@ def comparable_movies(df: pd.DataFrame, min_budget: float = 1_000_000,
     return out
 
 
-def languages_for_chart(df: pd.DataFrame, min_titles: int = 30) -> pd.DataFrame:
-    out = language_aggregates(df).query('contenidos >= @min_titles').copy()
+def languages_for_chart(df: pd.DataFrame) -> pd.DataFrame:
+    out = language_aggregates(df).copy()
     aliases = {
         'en':'Inglés','es':'Español','fr':'Francés','ja':'Japonés','ko':'Coreano',
         'zh':'Chino','hi':'Hindi','pt':'Portugués','ru':'Ruso','de':'Alemán',
@@ -83,13 +83,9 @@ def languages_for_chart(df: pd.DataFrame, min_titles: int = 30) -> pd.DataFrame:
     return out
 
 
-def genre_evidence(df: pd.DataFrame, min_titles: int = 100) -> pd.DataFrame:
-    """Cobertura y respaldo de votos por género principal de la selección activa.
-
-    El recuento de títulos evita categorías demasiado escasas; la mediana de
-    votos evita confundir una popularidad media alta con evidencia de recepción.
-    """
-    basic = genre_aggregates(df, min_titles=min_titles).copy()
+def genre_evidence(df: pd.DataFrame) -> pd.DataFrame:
+    """Cobertura y respaldo de votos por género principal de la selección activa."""
+    basic = genre_aggregates(df).copy()
     if basic.empty:
         return basic.assign(votos_medianos=pd.Series(dtype='float64'),
                             porcentaje_catalogo=pd.Series(dtype='float64'))
@@ -105,7 +101,7 @@ def genre_decision_matrix(df: pd.DataFrame) -> pd.DataFrame:
     columns = ['Género', 'Títulos', 'Participación (%)', 'Popularidad mediana',
                'Valoración mediana', 'Títulos valorados', 'Cobertura de valoración (%)',
                'Votos medianos', 'Foco de revisión']
-    genres = genre_evidence(df, min_titles=1)
+    genres = genre_evidence(df)
     if genres.empty:
         return pd.DataFrame(columns=columns)
     comparable = genres.loc[genres['genre_principal'].ne('Unknown')].dropna(
