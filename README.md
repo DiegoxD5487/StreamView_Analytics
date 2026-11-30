@@ -6,7 +6,7 @@ StreamView Analytics reúne **31.991 películas y series** en un tablero interac
 
 - [Explorar el tablero en Streamlit](https://streamviewanalytics-we8fss6gsz576nvrktewem.streamlit.app/)
 - [Leer el informe ejecutivo en PDF](StreamView_EFT_Informe.pdf)
-- [Ver la presentación ejecutiva](presentacion/StreamView_EFT_Defensa.pptx)
+- [Ver la presentación ejecutiva](presentacion/StreamView_EFT_PPT.pptx)
 
 ## Decisiones que apoya el tablero
 
@@ -90,7 +90,7 @@ StreamView_Analytics/
 ├── README.md
 ├── StreamView_EFT_Informe.pdf
 ├── presentacion/
-│   └── StreamView_EFT_Defensa.pptx
+│   └── StreamView_EFT_PPT.pptx
 ├── .streamlit/
 │   └── config.toml        # Configuración de la aplicación
 ├── datos/
