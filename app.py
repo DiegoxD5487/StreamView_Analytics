@@ -14,6 +14,7 @@ import pycountry
 import streamlit as st
 
 from core import load_data, filter_data, portfolio_metrics, genre_aggregates, country_aggregates, valid_ratings
+from budget import production_budget
 from analytics import (
     most_common_genre, most_common_country, opportunities,
     comparable_movies, languages_for_chart, genre_evidence,
@@ -573,6 +574,7 @@ if filtered.empty:
     st.warning('No hay títulos con los filtros actuales. Prueba reiniciar filtros o ampliar el periodo.')
 
 if view=='Resumen Ejecutivo':
+    budget_median, budget_titles = production_budget(filtered)
     entries=[
         ('Total contenidos',number(metrics['total']),'',''),
         ('Total películas',number(metrics['movies']),'',''),
@@ -581,8 +583,8 @@ if view=='Resumen Ejecutivo':
          f'Media {decimal(metrics["rating"])} · {number(metrics["rating_titles"])} títulos valorados'),
         ('Popularidad mediana',decimal(metrics['popularity_median']),'blue',
          f'Media {decimal(metrics["popularity"])} · {number(metrics["popularity_titles"])} títulos'),
-        ('Presupuesto mediano',short_amount(metrics['budget_median']),'finance',
-         f'USD · {number(metrics["budget_titles"])} películas con presupuesto positivo'),
+        ('Presupuesto mediano',short_amount(budget_median),'finance',
+         f'USD · {number(budget_titles)} películas con presupuesto positivo'),
         ('Recaudación / presupuesto',decimal(metrics['revenue_budget_ratio'])+'×' if metrics['revenue_budget_ratio'] else '—','finance',''),
         ('Ingresos − presupuesto',short_amount(metrics['revenue_budget_delta']),'finance',''),
     ]

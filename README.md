@@ -94,6 +94,7 @@ StreamView_Analytics/
 ├── app.py                 # Interfaz, navegación y visualizaciones
 ├── analytics.py           # Análisis complementarios y criterios de comparación
 ├── core.py                # Lectura de datos, filtros e indicadores
+├── budget.py              # Presupuesto mediano de producción
 ├── requirements.txt       # Dependencias de Python
 ├── README.md
 ├── StreamView_EFT_Informe.docx
