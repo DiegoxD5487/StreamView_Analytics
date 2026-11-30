@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core import load_data, filter_data, portfolio_metrics, genre_aggregates, valid_ratings  # noqa: E402
+from budget import production_budget  # noqa: E402
 
 
 class TestStreamView(unittest.TestCase):
@@ -33,8 +34,20 @@ class TestStreamView(unittest.TestCase):
         self.assertEqual(counts["rating_titles"], 27431)
         self.assertTrue(math.isclose(counts["popularity"], 42.6254292, rel_tol=1e-5))
         self.assertAlmostEqual(counts["popularity_median"], 22.071)
+        self.assertEqual(production_budget(self.df), (10_500_000, 4847))
         self.assertTrue(math.isclose(counts["revenue_budget_ratio"], 2.9165544, rel_tol=1e-5))
         self.assertEqual(counts["financial_titles"], 3540)
+
+    def test_budget_median_uses_positive_movie_budgets_without_revenue_requirement(self):
+        sample = self.df.head(4).assign(
+            type=["Movie", "Movie", "Movie", "TV Show"],
+            budget=[100, 300, 0, 10_000],
+            revenue=[0, 600, 100, 100],
+            datos_financieros_validos=["No", "Sí", "No", "Sí"],
+        )
+        self.assertEqual(production_budget(sample), (200, 2))
+        self.assertEqual(portfolio_metrics(sample)["financial_titles"], 1)
+        self.assertEqual(production_budget(filter_data(sample, types=["TV Show"])), (None, 0))
 
     def test_filters(self):
         self.assertEqual(len(filter_data(self.df, types=["Movie"])), 16000)

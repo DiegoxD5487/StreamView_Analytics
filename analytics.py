@@ -68,8 +68,8 @@ def comparable_movies(df: pd.DataFrame, min_budget: float = 1_000_000,
     return out
 
 
-def languages_for_chart(df: pd.DataFrame) -> pd.DataFrame:
-    out = language_aggregates(df).copy()
+def languages_for_chart(df: pd.DataFrame, min_titles: int = 1) -> pd.DataFrame:
+    out = language_aggregates(df).query('contenidos >= @min_titles').copy()
     aliases = {
         'en':'Inglés','es':'Español','fr':'Francés','ja':'Japonés','ko':'Coreano',
         'zh':'Chino','hi':'Hindi','pt':'Portugués','ru':'Ruso','de':'Alemán',
@@ -83,9 +83,9 @@ def languages_for_chart(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def genre_evidence(df: pd.DataFrame) -> pd.DataFrame:
+def genre_evidence(df: pd.DataFrame, min_titles: int = 1) -> pd.DataFrame:
     """Cobertura y respaldo de votos por género principal de la selección activa."""
-    basic = genre_aggregates(df).copy()
+    basic = genre_aggregates(df, min_titles=min_titles).copy()
     if basic.empty:
         return basic.assign(votos_medianos=pd.Series(dtype='float64'),
                             porcentaje_catalogo=pd.Series(dtype='float64'))
