@@ -7,7 +7,6 @@ El tablero, el informe y la presentación de defensa incorporan la retroalimenta
 - [Dashboard publicado en Streamlit](https://streamviewanalytics-we8fss6gsz576nvrktewem.streamlit.app/)
 - [Presentación de defensa EFT con respaldo de la demo](presentacion/StreamView_EFT_Defensa.pptx)
 - [Informe ejecutivo EFT en PDF](StreamView_EFT_Informe.pdf)
-- [Informe ejecutivo EFT editable](StreamView_EFT_Informe.docx)
 
 StreamView Analytics es un proyecto académico que busca transformar la información de un catálogo audiovisual en visualizaciones claras y útiles para la toma de decisiones.
 
@@ -99,7 +98,6 @@ StreamView_Analytics/
 ├── country_labels.py      # Nombres de países de la fuente en español
 ├── requirements.txt       # Dependencias de Python
 ├── README.md
-├── StreamView_EFT_Informe.docx
 ├── StreamView_EFT_Informe.pdf
 ├── presentacion/
 │   └── StreamView_EFT_Defensa.pptx
