@@ -1,14 +1,13 @@
-# StreamView Analytics
+# StreamView Analytics · EFT
 
 **Proyecto de Visualización de Datos · ADY1104**
 
 El tablero, el informe y la presentación de defensa incorporan la retroalimentación del docente. El informe ejecutivo tiene fecha de entrega 02/12/2026.
 
-- [Presentación de defensa revisada](presentacion/StreamView_EFT_Defensa.pptx)
+- [Dashboard publicado en Streamlit](https://streamviewanalytics-we8fss6gsz576nvrktewem.streamlit.app/)
+- [Presentación de defensa EFT con respaldo de la demo](presentacion/StreamView_EFT_Defensa.pptx)
 - [Informe ejecutivo EFT en PDF](StreamView_EFT_Informe.pdf)
 - [Informe ejecutivo EFT editable](StreamView_EFT_Informe.docx)
-
-Los archivos con «EV3» en el nombre se conservan como referencia de la entrega anterior.
 
 StreamView Analytics es un proyecto académico que busca transformar la información de un catálogo audiovisual en visualizaciones claras y útiles para la toma de decisiones.
 
@@ -96,6 +95,10 @@ StreamView_Analytics/
 ├── core.py                # Lectura de datos, filtros e indicadores
 ├── requirements.txt       # Dependencias de Python
 ├── README.md
+├── StreamView_EFT_Informe.docx
+├── StreamView_EFT_Informe.pdf
+├── presentacion/
+│   └── StreamView_EFT_Defensa.pptx
 ├── .streamlit/
 │   └── config.toml        # Configuración de la aplicación
 ├── datos/

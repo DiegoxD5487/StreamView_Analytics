@@ -1,4 +1,4 @@
-"""Cálculos auxiliares reproducibles para el dashboard StreamView EV3.
+"""Cálculos auxiliares reproducibles para el dashboard StreamView EFT.
 
 Todos los resultados son descriptivos de un catálogo académico; ninguna medida
 se presenta como reproducciones, retención o rentabilidad de la plataforma.

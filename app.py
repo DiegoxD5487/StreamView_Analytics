@@ -1,4 +1,4 @@
-"""StreamView Analytics EV3 — Dashboard interactivo para exposición ejecutiva.
+"""StreamView Analytics EFT — Dashboard interactivo para exposición ejecutiva.
 
 Ejecutar desde esta carpeta: python -m streamlit run app.py
 """
