@@ -49,7 +49,7 @@ Es importante considerar que:
 - La **popularidad** y la **valoración** son indicadores presentes en el dataset; no representan reproducciones, tiempo de visualización ni retención real de suscriptores.
 - Para las comparaciones por género y país se utiliza una **categoría principal por título**. Esto simplifica los gráficos, pero no refleja todas las categorías asociadas a cada obra.
 - Los análisis financieros se limitan a películas con datos suficientes. La relación **recaudación/presupuesto** es un múltiplo bruto, no una medida de ganancias netas ni de rentabilidad de la plataforma.
-- La vista de exploración permite ajustar el tamaño mínimo de los grupos. En la matriz editorial, los votos documentan el respaldo de la valoración y todos los géneros con nombre y dato de popularidad entran en la comparación.
+- La vista de exploración incluye todos los géneros e idiomas informados de la selección desde el primer título. Las barras resumen hasta diez categorías por indicador y las tablas muestran el detalle completo. En la matriz editorial, los votos documentan el respaldo de la valoración.
 
 Por estas razones, las recomendaciones del dashboard se plantean como **orientaciones para la evaluación de alternativas**, no como decisiones automáticas ni resultados comerciales comprobados.
 
@@ -83,6 +83,7 @@ Para validar los cálculos y los filtros desde la raíz del proyecto:
 ## Criterios de los indicadores del EFT
 
 - La valoración usa notas entre 0 y 10 de títulos con más de cero votos. El resumen muestra la mediana, la media y el número de títulos que cumplen esa regla.
+- El presupuesto mediano se calcula con películas con presupuesto positivo, incluidas las que carecen de recaudación. En el catálogo completo equivale a 10,5 millones de USD en 4.847 películas.
 - La matriz compara cantidad de títulos y popularidad mediana por género con referencias calculadas dentro de los filtros activos. La cobertura y el volumen de votos acompañan la valoración. Si queda un solo género comparable, se muestra «Sin comparación». La etiqueta «Unknown» se conserva como caso para validar su clasificación.
 - El contexto financiero exige presupuesto de al menos 1 millón, recaudación positiva y datos financieros válidos. El agregado divide la recaudación total por el presupuesto total. El mediano es el valor central de los múltiplos individuales.
 

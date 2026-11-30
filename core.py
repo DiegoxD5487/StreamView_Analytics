@@ -60,9 +60,9 @@ def valid_ratings(df: pd.DataFrame) -> pd.Series:
 
 
 def portfolio_metrics(df: pd.DataFrame) -> dict:
-    valid = df.loc[
-        df["type"].eq("Movie") & df["datos_financieros_validos"].eq("Sí") &
-        df["budget"].gt(0) & df["revenue"].gt(0)
+    with_budget = df.loc[df["type"].eq("Movie") & df["budget"].gt(0)]
+    valid = with_budget.loc[
+        with_budget["datos_financieros_validos"].eq("Sí") & with_budget["revenue"].gt(0)
     ]
     budget = float(valid["budget"].sum())
     revenue = float(valid["revenue"].sum())
@@ -77,6 +77,8 @@ def portfolio_metrics(df: pd.DataFrame) -> dict:
         "popularity": float(df["popularity"].mean()),
         "popularity_median": float(df["popularity"].median()) if not df.empty else float("nan"),
         "popularity_titles": int(df["popularity"].count()),
+        "budget_median": float(with_budget["budget"].median()) if not with_budget.empty else None,
+        "budget_titles": len(with_budget),
         "revenue_budget_ratio": revenue / budget if budget > 0 else None,
         "revenue_budget_delta": revenue - budget if budget > 0 else None,
         "financial_titles": len(valid),

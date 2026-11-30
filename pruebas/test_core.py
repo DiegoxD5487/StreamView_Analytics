@@ -33,8 +33,25 @@ class TestStreamView(unittest.TestCase):
         self.assertEqual(counts["rating_titles"], 27431)
         self.assertTrue(math.isclose(counts["popularity"], 42.6254292, rel_tol=1e-5))
         self.assertAlmostEqual(counts["popularity_median"], 22.071)
+        self.assertEqual(counts["budget_median"], 10_500_000)
+        self.assertEqual(counts["budget_titles"], 4847)
         self.assertTrue(math.isclose(counts["revenue_budget_ratio"], 2.9165544, rel_tol=1e-5))
         self.assertEqual(counts["financial_titles"], 3540)
+
+    def test_budget_median_uses_positive_movie_budgets_without_revenue_requirement(self):
+        sample = self.df.head(4).assign(
+            type=["Movie", "Movie", "Movie", "TV Show"],
+            budget=[100, 300, 0, 10_000],
+            revenue=[0, 600, 100, 100],
+            datos_financieros_validos=["No", "Sí", "No", "Sí"],
+        )
+        metrics = portfolio_metrics(sample)
+        self.assertEqual(metrics["budget_median"], 200)
+        self.assertEqual(metrics["budget_titles"], 2)
+        self.assertEqual(metrics["financial_titles"], 1)
+        series = portfolio_metrics(filter_data(sample, types=["TV Show"]))
+        self.assertIsNone(series["budget_median"])
+        self.assertEqual(series["budget_titles"], 0)
 
     def test_filters(self):
         self.assertEqual(len(filter_data(self.df, types=["Movie"])), 16000)

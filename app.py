@@ -573,7 +573,6 @@ if filtered.empty:
     st.warning('No hay títulos con los filtros actuales. Prueba reiniciar filtros o ampliar el periodo.')
 
 if view=='Resumen Ejecutivo':
-    kcols=st.columns(7,gap='small')
     entries=[
         ('Total contenidos',number(metrics['total']),'',''),
         ('Total películas',number(metrics['movies']),'',''),
@@ -582,11 +581,15 @@ if view=='Resumen Ejecutivo':
          f'Media {decimal(metrics["rating"])} · {number(metrics["rating_titles"])} títulos valorados'),
         ('Popularidad mediana',decimal(metrics['popularity_median']),'blue',
          f'Media {decimal(metrics["popularity"])} · {number(metrics["popularity_titles"])} títulos'),
+        ('Presupuesto mediano',short_amount(metrics['budget_median']),'finance',
+         f'USD · {number(metrics["budget_titles"])} películas con presupuesto positivo'),
         ('Recaudación / presupuesto',decimal(metrics['revenue_budget_ratio'])+'×' if metrics['revenue_budget_ratio'] else '—','finance',''),
         ('Ingresos − presupuesto',short_amount(metrics['revenue_budget_delta']),'finance',''),
     ]
-    for c,(label,value,kind,suffix) in zip(kcols,entries):
-        with c: metric(label,value,kind,suffix)
+    with st.container(key='portfolio_kpis'):
+        for row in (entries[:4], entries[4:]):
+            for c,(label,value,kind,suffix) in zip(st.columns(len(row),gap='small'),row):
+                with c: metric(label,value,kind,suffix)
 
   
     with st.container(key="kpi_help"):
@@ -597,6 +600,8 @@ if view=='Resumen Ejecutivo':
 **Valoración mediana:** valor central de las notas de 0 a 10 de títulos con más de cero votos. La media y el número de títulos valorados usan la misma muestra.
 
 **Popularidad mediana:** valor central del índice de popularidad de los títulos con datos. La tarjeta también muestra la media y el tamaño de esa muestra.
+
+**Presupuesto mediano:** valor central en USD de las películas de la selección con presupuesto positivo. Se incluyen películas sin recaudación informada y se indica el tamaño de la muestra.
 
 **Recaudación / presupuesto:** relación entre la recaudación acumulada y el presupuesto acumulado de películas con datos financieros válidos. Se expresa como múltiplo.
 
@@ -621,7 +626,8 @@ if view=='Resumen Ejecutivo':
             st.plotly_chart(country_chart(base_df,active_country if active_country!='Todos' else None),
                             use_container_width=True,config={'displayModeBar':False},key=bar_key,
                             on_select=lambda: apply_country_selection(bar_key),selection_mode='points')
-    st.markdown('<div class="sv-mini">El gráfico de países mantiene todos los orígenes de la selección de tipo, género y periodo. '
+    st.markdown('<div class="sv-mini">Las barras muestran hasta diez géneros y diez países. '
+                'El ranking de países usa la selección de tipo, género y periodo. '
                 'Haz clic en una barra para aplicar ese país al resto del tablero.</div>',unsafe_allow_html=True)
 
     genre_name,genre_count=most_common_genre(filtered)
@@ -651,19 +657,13 @@ if view=='Resumen Ejecutivo':
         st.dataframe(tbl,use_container_width=True,hide_index=True)
 
 elif view=='Potencial de contenido':
-    controls=st.columns(2,gap='medium')
-    with controls[0]:
-        min_genre=st.select_slider('Títulos mínimos por género',
-                                   options=[1,25,50,100,200,400],value=1,
-                                   help='Ajuste para explorar los gráficos de esta vista.')
-    with controls[1]:
-        min_language=st.select_slider('Títulos mínimos por idioma',
-                                      options=[1,10,20,30,50,100],value=30)
-
-    g=genre_evidence(filtered,min_titles=min_genre)
+    g=genre_evidence(filtered,min_titles=1)
     g=g.loc[g['genre_principal'].ne('Unknown')]
-    st.markdown('<div class="sv-mini">La popularidad viene del catálogo. Los votos solo dan contexto a la valoración. '
-                f'Géneros con nombre en esta vista: <strong>{number(len(g))}</strong>.</div>',
+    langs=languages_for_chart(filtered,min_titles=1)
+    st.markdown('<div class="sv-mini">La popularidad viene del catálogo. Los votos ayudan a interpretar la valoración. '
+                f'Categorías informadas en la selección: <strong>{number(len(g))} géneros y '
+                f'{number(len(langs))} idiomas</strong>. '
+                'Las barras muestran hasta diez por indicador. El detalle completo está debajo de los gráficos.</div>',
                 unsafe_allow_html=True)
     one,two,three=st.columns(3,gap='medium')
     with one:
@@ -687,7 +687,6 @@ elif view=='Potencial de contenido':
 
     left,right=st.columns([1.15,1],gap='medium')
     with left:
-        langs=languages_for_chart(filtered,min_titles=min_language)
         with st.container(key='chart_languages'):
             title=ranking_heading(langs,'idioma_etiqueta','popularidad_mediana','Explorar oportunidades por idioma','de mediana',2)
             st.plotly_chart(bars(langs,'idioma_etiqueta','popularidad_mediana',
@@ -700,13 +699,23 @@ elif view=='Potencial de contenido':
                             config={'displayModeBar':False})
     st.markdown('<div class="sv-mini">📍 El mapa utiliza el país principal informado para cada título. El país se puede seleccionar desde el mapa o desde el filtro superior.</div>',unsafe_allow_html=True)
 
+    with st.expander('Ver todos los géneros e idiomas de la selección',expanded=False):
+        st.dataframe(g[['genre_principal','contenidos','popularidad_mediana','valoracion_mediana',
+                        'titulos_valorados']].sort_values('contenidos',ascending=False)
+                     .set_axis(['Género','Títulos','Popularidad mediana','Valoración mediana',
+                                'Títulos valorados'],axis=1),hide_index=True)
+        st.dataframe(langs[['idioma_etiqueta','contenidos','popularidad_mediana',
+                            'titulos_con_popularidad']].sort_values('contenidos',ascending=False)
+                     .set_axis(['Idioma','Títulos','Popularidad mediana','Títulos con popularidad'],axis=1),
+                     hide_index=True)
+
     ic1,ic2=st.columns(2,gap='medium')
     with ic1:
         ranked=g.dropna(subset=['popularidad_mediana']).nlargest(1,'popularidad_mediana')
         if not ranked.empty:
             high=ranked.iloc[0]
             insight('EVIDENCIA PARA PROGRAMACIÓN Y CONTENIDOS',
-                    f'Entre los géneros que cumplen los filtros de muestra, '
+                    f'Entre los géneros informados de la selección, '
                     f'{high["genre_principal"]} registra la mayor popularidad mediana '
                     f'({decimal(high["popularidad_mediana"],1)}), con {number(high["contenidos"])} títulos '
                     f'y una valoración mediana de {decimal(high["valoracion_mediana"],2)} '
