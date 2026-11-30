@@ -1,28 +1,18 @@
-# StreamView Analytics · EFT
+# StreamView Analytics
 
-**Proyecto de Visualización de Datos · ADY1104**
+**Análisis de catálogo audiovisual para decisiones de contenidos**
 
-El tablero, el informe y la presentación de defensa incorporan la retroalimentación del docente. El informe ejecutivo tiene fecha de entrega 02/12/2026.
+StreamView Analytics reúne **31.991 películas y series** en un tablero interactivo para explorar la composición del catálogo, comparar la oferta por género y país, y evaluar oportunidades de promoción con títulos disponibles.
 
-- [Dashboard publicado en Streamlit](https://streamviewanalytics-we8fss6gsz576nvrktewem.streamlit.app/)
-- [Presentación de defensa EFT con respaldo de la demo](presentacion/StreamView_EFT_Defensa.pptx)
-- [Informe ejecutivo EFT en PDF](StreamView_EFT_Informe.pdf)
+- [Explorar el tablero en Streamlit](https://streamviewanalytics-we8fss6gsz576nvrktewem.streamlit.app/)
+- [Leer el informe ejecutivo en PDF](StreamView_EFT_Informe.pdf)
+- [Ver la presentación ejecutiva](presentacion/StreamView_EFT_Defensa.pptx)
 
-StreamView Analytics es un proyecto académico que busca transformar la información de un catálogo audiovisual en visualizaciones claras y útiles para la toma de decisiones.
+## Decisiones que apoya el tablero
 
-En este caso asumimos el rol de un equipo de análisis que asesora a una plataforma de streaming ficticia. Nuestro objetivo es identificar patrones en su oferta de películas y series, comparar su popularidad y valoración, y proponer líneas de acción para las áreas de gerencia, contenidos y marketing.
-
-La solución se desarrolló con **Python y Streamlit**, tomando como punto de partida el trabajo de preparación de datos y visualización realizado durante el semestre.
-
-## ¿Qué problema buscamos resolver?
-
-Un catálogo amplio no garantiza, por sí solo, que sus contenidos respondan a las prioridades del negocio. Para tomar mejores decisiones es necesario conocer qué géneros tienen mayor presencia, cómo se distribuyen los títulos por país, qué contenidos muestran mejores indicadores de popularidad y valoración, y qué límites tienen esas mediciones.
-
-StreamView Analytics reúne estos antecedentes en un dashboard interactivo para apoyar tres preguntas:
-
-- **Gerencia:** ¿cómo está compuesto el catálogo y qué aspectos conviene revisar?
-- **Gestión de contenidos:** ¿qué géneros presentan oportunidades para profundizar el análisis de adquisición o curaduría?
-- **Marketing:** ¿qué contenidos y segmentos podrían evaluarse para futuras acciones de promoción?
+- **Contenidos y Marketing** pueden priorizar una prueba de promoción con series de **Sci-Fi & Fantasy** y comparar su respuesta con la de otras series que reciban una exposición similar.
+- **Contenidos** puede mantener la oferta actual de **Drama** y seguir su desempeño antes de ajustar el catálogo.
+- **Marketing** puede revisar las impresiones y reproducciones de **Soap** en la plataforma para decidir si conviene probar una promoción con títulos disponibles.
 
 ## Dashboard interactivo
 
@@ -80,7 +70,7 @@ Para validar los cálculos y los filtros desde la raíz del proyecto:
 .\.venv\Scripts\python.exe -m unittest discover -s pruebas -v
 ```
 
-## Criterios de los indicadores del EFT
+## Criterios de los indicadores
 
 - La valoración usa notas entre 0 y 10 de títulos con más de cero votos. El resumen muestra la mediana, la media y el número de títulos que cumplen esa regla.
 - El presupuesto mediano se calcula con películas con presupuesto positivo, incluidas las que carecen de recaudación. En el catálogo completo equivale a 10,5 millones de USD en 4.847 películas.
@@ -108,9 +98,3 @@ StreamView_Analytics/
 ├── recursos/              # Logotipo, fondo e imágenes del proyecto
 └── pruebas/               # Pruebas del procesamiento y análisis
 ```
-
-## Contexto de la evaluación
-
-Este proyecto forma parte del trabajo de la asignatura **Visualización de Datos (ADY1104)**. Su desarrollo considera las actividades de construcción de la solución (**EP5**) y su presentación y defensa (**EP6**).
-
-El dashboard sirve como apoyo a la exposición y al análisis de resultados. El informe ejecutivo y la presentación formal complementan la solución, documentando las decisiones de diseño, los hallazgos, las limitaciones y las recomendaciones para StreamView Analytics.
