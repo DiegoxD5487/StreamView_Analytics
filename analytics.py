@@ -55,11 +55,13 @@ def comparable_movies(df: pd.DataFrame, min_budget: float = 1_000_000,
 
     No descarta ni modifica los originales: solo filtra un gráfico de comparación.
     """
-    out = df.loc[
+    valid = (
         df['type'].eq('Movie') & df['datos_financieros_validos'].eq('Sí') &
-        df['budget'].ge(min_budget) & df['revenue'].gt(0) &
-        df['vote_count'].fillna(0).ge(min_votes)
-    ].copy()
+        df['budget'].gt(0) & df['budget'].ge(min_budget) & df['revenue'].gt(0)
+    )
+    if min_votes > 0:
+        valid &= df['vote_count'].fillna(0).ge(min_votes)
+    out = df.loc[valid].copy()
     if out.empty:
         return out.assign(multiplo=pd.Series(dtype='float64'))
     out['multiplo'] = out['revenue'] / out['budget']
@@ -98,49 +100,49 @@ def genre_evidence(df: pd.DataFrame, min_titles: int = 100) -> pd.DataFrame:
     return basic
 
 
-def genre_decision_matrix(df: pd.DataFrame, min_titles: int = 100,
-                          min_median_votes: int = 10) -> pd.DataFrame:
-    """Señales descriptivas para revisión editorial; NO asignación automática.
-
-    Las reglas se basan en medianas de la selección, no en umbrales de negocio
-    impuestos externamente. Los votantes medianos son por título del género.
-    """
-    columns = ['Género', 'Títulos', 'Participación (%)', 'Popularidad media',
-               'Valoración media', 'Votos medianos', 'Foco de revisión']
-    eligible = genre_evidence(df, min_titles=min_titles)
-    eligible = eligible.loc[eligible['votos_medianos'].ge(min_median_votes)].copy()
-    if eligible.empty:
+def genre_decision_matrix(df: pd.DataFrame) -> pd.DataFrame:
+    """Compara oferta y popularidad de los géneros informados de la selección."""
+    columns = ['Género', 'Títulos', 'Participación (%)', 'Popularidad mediana',
+               'Valoración mediana', 'Títulos valorados', 'Cobertura de valoración (%)',
+               'Votos medianos', 'Foco de revisión']
+    genres = genre_evidence(df, min_titles=1)
+    if genres.empty:
         return pd.DataFrame(columns=columns)
-    pop_middle = eligible['popularidad'].median()
-    rating_middle = eligible['valoracion'].median()
-    count_middle = eligible['contenidos'].median()
+    comparable = genres.loc[genres['genre_principal'].ne('Unknown')].dropna(
+        subset=['popularidad_mediana']
+    )
+    pop_middle = comparable['popularidad_mediana'].median()
+    count_middle = comparable['contenidos'].median()
 
     def focus(row: pd.Series) -> str:
-        if row['popularidad'] >= pop_middle and row['valoracion'] < rating_middle:
-            return 'Revisar recepción'
-        if (row['popularidad'] >= pop_middle and row['valoracion'] >= rating_middle
-                and row['contenidos'] < count_middle):
-            return 'Evaluar expansión'
-        if row['popularidad'] >= pop_middle and row['valoracion'] >= rating_middle:
-            return 'Consolidar'
-        if row['contenidos'] >= count_middle:
-            return 'Revisar oferta'
-        return 'Monitorear'
+        if row['genre_principal'] == 'Unknown':
+            return 'Validar clasificación'
+        if pd.isna(row['popularidad_mediana']):
+            return 'Sin dato de popularidad'
+        if len(comparable) < 2:
+            return 'Sin comparación'
+        high_presence = row['contenidos'] >= count_middle
+        if row['popularidad_mediana'] < pop_middle:
+            return 'Revisar exposición' if high_presence else 'Monitorear'
+        return 'Mantener y medir' if high_presence else 'Evaluar piloto'
 
-    eligible['accion'] = eligible.apply(focus, axis=1)
+    genres['accion'] = genres.apply(focus, axis=1)
+    genres['Cobertura de valoración (%)'] = genres['titulos_valorados'] / genres['contenidos'] * 100
     priority_order = {
-        'Evaluar expansión': 0, 'Consolidar': 1, 'Revisar recepción': 2,
-        'Revisar oferta': 3, 'Monitorear': 4,
+        'Evaluar piloto': 0, 'Mantener y medir': 1, 'Revisar exposición': 2,
+        'Monitorear': 3, 'Sin comparación': 4, 'Sin dato de popularidad': 5,
+        'Validar clasificación': 6,
     }
-    eligible['orden'] = eligible['accion'].map(priority_order)
-    eligible = eligible.sort_values(['orden', 'popularidad'], ascending=[True, False])
-    eligible = eligible.rename(columns={
+    genres['orden'] = genres['accion'].map(priority_order)
+    genres = genres.sort_values(['orden', 'popularidad_mediana'], ascending=[True, False])
+    genres = genres.rename(columns={
         'genre_principal': 'Género', 'contenidos': 'Títulos',
         'porcentaje_catalogo': 'Participación (%)',
-        'popularidad': 'Popularidad media', 'valoracion': 'Valoración media',
+        'popularidad_mediana': 'Popularidad mediana', 'valoracion_mediana': 'Valoración mediana',
+        'titulos_valorados': 'Títulos valorados',
         'votos_medianos': 'Votos medianos', 'accion': 'Foco de revisión',
     })
-    return eligible[columns].reset_index(drop=True)
+    return genres[columns].reset_index(drop=True)
 
 
 def financial_comparison_metrics(df: pd.DataFrame, min_budget: float = 1_000_000,
@@ -159,6 +161,7 @@ def financial_comparison_metrics(df: pd.DataFrame, min_budget: float = 1_000_000
         'total_films': total_films,
         'coverage': eligible / total_films if total_films else None,
         'gross_multiple': total_revenue / total_budget if total_budget > 0 else None,
+        'median_multiple': float(comparable['multiplo'].median()) if eligible else None,
         'total_budget': total_budget,
         'total_revenue': total_revenue,
     }

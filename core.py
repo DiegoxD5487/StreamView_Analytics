@@ -13,7 +13,7 @@ import pandas as pd
 
 REQUIRED = {
     "content_id", "type", "release_year", "genre_principal", "country_principal",
-    "language", "popularity", "vote_average", "budget", "revenue",
+    "language", "popularity", "vote_average", "vote_count", "budget", "revenue",
     "datos_financieros_validos",
 }
 
@@ -25,7 +25,7 @@ def load_data(source: str | Path | BytesIO) -> pd.DataFrame:
     if missing:
         raise ValueError("Faltan columnas obligatorias: " + ", ".join(sorted(missing)))
 
-    for col in ("release_year", "popularity", "vote_average", "budget", "revenue"):
+    for col in ("release_year", "popularity", "vote_average", "vote_count", "budget", "revenue"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
     for col in ("type", "genre_principal", "country_principal", "language"):
         df[col] = df[col].fillna("No informado").astype(str).str.strip().replace("", "No informado")
@@ -53,6 +53,12 @@ def filter_data(
     return df.loc[mask].copy()
 
 
+def valid_ratings(df: pd.DataFrame) -> pd.Series:
+    """Conserva la nota de 0 a 10 cuando el título tiene votos."""
+    ratings = df["vote_average"]
+    return ratings.where(df["vote_count"].gt(0) & ratings.between(0, 10))
+
+
 def portfolio_metrics(df: pd.DataFrame) -> dict:
     valid = df.loc[
         df["type"].eq("Movie") & df["datos_financieros_validos"].eq("Sí") &
@@ -60,12 +66,17 @@ def portfolio_metrics(df: pd.DataFrame) -> dict:
     ]
     budget = float(valid["budget"].sum())
     revenue = float(valid["revenue"].sum())
+    ratings = valid_ratings(df)
     return {
         "total": int(df["content_id"].nunique()),
         "movies": int(df.loc[df["type"].eq("Movie"), "content_id"].nunique()),
         "series": int(df.loc[df["type"].eq("TV Show"), "content_id"].nunique()),
-        "rating": float(df["vote_average"].mean()) if not df.empty else float("nan"),
-        "popularity": float(df["popularity"].mean()) if not df.empty else float("nan"),
+        "rating": float(ratings.mean()),
+        "rating_median": float(ratings.median()) if ratings.count() else float("nan"),
+        "rating_titles": int(ratings.count()),
+        "popularity": float(df["popularity"].mean()),
+        "popularity_median": float(df["popularity"].median()) if not df.empty else float("nan"),
+        "popularity_titles": int(df["popularity"].count()),
         "revenue_budget_ratio": revenue / budget if budget > 0 else None,
         "revenue_budget_delta": revenue - budget if budget > 0 else None,
         "financial_titles": len(valid),
@@ -73,11 +84,16 @@ def portfolio_metrics(df: pd.DataFrame) -> dict:
 
 
 def genre_aggregates(df: pd.DataFrame, min_titles: int = 1) -> pd.DataFrame:
-    nonmissing = df.loc[df["genre_principal"].ne("No informado")]
+    nonmissing = df.loc[df["genre_principal"].ne("No informado")].copy()
+    nonmissing["vote_average"] = valid_ratings(nonmissing)
     metrics = (nonmissing.groupby("genre_principal", observed=True)
                .agg(contenidos=("content_id", "nunique"),
                     popularidad=("popularity", "mean"),
-                    valoracion=("vote_average", "mean"))
+                    popularidad_mediana=("popularity", "median"),
+                    titulos_con_popularidad=("popularity", "count"),
+                    valoracion=("vote_average", "mean"),
+                    valoracion_mediana=("vote_average", "median"),
+                    titulos_valorados=("vote_average", "count"))
                .reset_index())
     return metrics.loc[metrics["contenidos"] >= min_titles]
 
@@ -92,5 +108,7 @@ def country_aggregates(df: pd.DataFrame) -> pd.DataFrame:
 def language_aggregates(df: pd.DataFrame) -> pd.DataFrame:
     nonmissing = df.loc[df["language"].ne("No informado")]
     return (nonmissing.groupby("language", observed=True)
-            .agg(contenidos=("content_id", "nunique"), popularidad=("popularity", "mean"))
+            .agg(contenidos=("content_id", "nunique"), popularidad=("popularity", "mean"),
+                 popularidad_mediana=("popularity", "median"),
+                 titulos_con_popularidad=("popularity", "count"))
             .reset_index())

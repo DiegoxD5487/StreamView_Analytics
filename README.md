@@ -2,6 +2,14 @@
 
 **Proyecto de Visualización de Datos · ADY1104**
 
+El tablero, el informe y la presentación de defensa incorporan la retroalimentación del docente. El informe ejecutivo tiene fecha de entrega 02/12/2026.
+
+- [Presentación de defensa revisada](presentacion/StreamView_EFT_Defensa.pptx)
+- [Informe ejecutivo EFT en PDF](StreamView_EFT_Informe.pdf)
+- [Informe ejecutivo EFT editable](StreamView_EFT_Informe.docx)
+
+Los archivos con «EV3» en el nombre se conservan como referencia de la entrega anterior.
+
 StreamView Analytics es un proyecto académico que busca transformar la información de un catálogo audiovisual en visualizaciones claras y útiles para la toma de decisiones.
 
 En este caso asumimos el rol de un equipo de análisis que asesora a una plataforma de streaming ficticia. Nuestro objetivo es identificar patrones en su oferta de películas y series, comparar su popularidad y valoración, y proponer líneas de acción para las áreas de gerencia, contenidos y marketing.
@@ -42,7 +50,7 @@ Es importante considerar que:
 - La **popularidad** y la **valoración** son indicadores presentes en el dataset; no representan reproducciones, tiempo de visualización ni retención real de suscriptores.
 - Para las comparaciones por género y país se utiliza una **categoría principal por título**. Esto simplifica los gráficos, pero no refleja todas las categorías asociadas a cada obra.
 - Los análisis financieros se limitan a películas con datos suficientes. La relación **recaudación/presupuesto** es un múltiplo bruto, no una medida de ganancias netas ni de rentabilidad de la plataforma.
-- Algunas comparaciones aplican umbrales mínimos de títulos, votos o presupuesto para evitar conclusiones basadas en muestras demasiado reducidas.
+- La vista de exploración permite ajustar el tamaño mínimo de los grupos. En la matriz editorial, los votos documentan el respaldo de la valoración y todos los géneros con nombre y dato de popularidad entran en la comparación.
 
 Por estas razones, las recomendaciones del dashboard se plantean como **orientaciones para la evaluación de alternativas**, no como decisiones automáticas ni resultados comerciales comprobados.
 
@@ -66,6 +74,18 @@ py -m venv .venv
 Luego abre **http://localhost:8501** en el navegador.
 
 Si ya tienes el entorno virtual creado y las dependencias instaladas, solo necesitas ejecutar el último comando.
+
+Para validar los cálculos y los filtros desde la raíz del proyecto:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s pruebas -v
+```
+
+## Criterios de los indicadores del EFT
+
+- La valoración usa notas entre 0 y 10 de títulos con más de cero votos. El resumen muestra la mediana, la media y el número de títulos que cumplen esa regla.
+- La matriz compara cantidad de títulos y popularidad mediana por género con referencias calculadas dentro de los filtros activos. La cobertura y el volumen de votos acompañan la valoración. Si queda un solo género comparable, se muestra «Sin comparación». La etiqueta «Unknown» se conserva como caso para validar su clasificación.
+- El contexto financiero exige presupuesto de al menos 1 millón, recaudación positiva y datos financieros válidos. El agregado divide la recaudación total por el presupuesto total. El mediano es el valor central de los múltiplos individuales.
 
 ## Organización de archivos
 

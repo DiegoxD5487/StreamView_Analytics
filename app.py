@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 import pycountry
 import streamlit as st
 
-from core import load_data, filter_data, portfolio_metrics, genre_aggregates, country_aggregates
+from core import load_data, filter_data, portfolio_metrics, genre_aggregates, country_aggregates, valid_ratings
 from analytics import (
     most_common_genre, most_common_country, opportunities,
     comparable_movies, languages_for_chart, genre_evidence,
@@ -23,7 +23,7 @@ from analytics import (
 BASE = Path(__file__).resolve().parent
 DATA = BASE / 'datos' / 'STREAMVIEW_POWERBI.csv'
 LOGO = BASE / "recursos" / "logo_streamview.png"
-FONDO = BASE / 'recursos' / 'fondo_streamview.png'
+FONDO = BASE / 'recursos' / 'Fondo_streamview.png'
 NAVY = '#111827'
 NIGHT = '#0E1A77'
 PURPLE = '#7C208A'
@@ -138,6 +138,13 @@ header[data-testid="stHeader"] { background:transparent; }
  .sv-brand-title,.sv-brand-sub{text-align:left;}
  .sv-kpi{min-height:78px}.sv-kpi .value{font-size:1.12rem;}
  .sv-section-title{font-size:1.3rem;}
+ /* Los títulos SVG de Plotly requieren espacio: apilar solo las filas de gráficos. */
+ [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(
+   .st-key-chart_genres,.st-key-chart_rating,.st-key-chart_scatter
+ )) {flex-direction:column;}
+ [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(
+   .st-key-chart_genres,.st-key-chart_rating,.st-key-chart_scatter
+ )) > [data-testid="stColumn"] {flex:0 0 auto;width:100%;min-width:0;}
 }
 </style>
 ''', unsafe_allow_html=True)
@@ -240,7 +247,7 @@ def configure(fig: go.Figure, title: str, height: int = 365, l: int = 58,
     fig.update_layout(
         title=dict(text=title, x=.5, y=.97, xanchor='center', yanchor='top',
                    font=dict(color=INK, size=15, family='Arial')),
-        margin=dict(l=l, r=r, t=57, b=b),height=height,
+        margin=dict(l=l, r=r, t=66 if '<br>' in title else 57, b=b),height=height,
         autosize=True, paper_bgcolor='#FFFFFF', plot_bgcolor='#FFFFFF',
         font=dict(color=INK, size=11, family='Arial'),
         hoverlabel=dict(bgcolor=NAVY, font=dict(color='#FFFFFF',size=12)),
@@ -262,12 +269,31 @@ def no_data(title: str, height: int = 365) -> go.Figure:
     return configure(fig,title,height)
 
 
+def chart_heading(title: str, detail: str) -> str:
+    return f'{title}<br><sup>{html.escape(detail)}</sup>'
+
+
+def ranking_heading(data: pd.DataFrame, category: str, value: str, purpose: str,
+                    unit: str, precision: int = 0) -> str:
+    maximum = data[value].max()
+    leaders = data.loc[data[value].eq(maximum), category]
+    if leaders.empty:
+        return purpose
+    leader = str(leaders.iloc[0])
+    if leader == 'United States of America':
+        leader = 'Estados Unidos'
+    subject = leader if len(leaders) == 1 else f'{number(len(leaders))} categorías empatadas'
+    result = decimal(maximum,precision) if precision else number(maximum)
+    return chart_heading(purpose, f'{subject} · {result} {unit}')
+
+
 def bars(data: pd.DataFrame, category: str, value: str, title: str,
          horizontal: bool = True, height: int = 365, n: int = 10,
-         precision: int = 0, active: str | None = None) -> go.Figure:
-    if data.empty:
+         precision: int = 0, active: str | None = None, sample: str | None = None) -> go.Figure:
+    top = data.dropna(subset=[value]).nlargest(n, value)
+    if top.empty:
         return no_data(title,height)
-    top = data.sort_values(value,ascending=False).head(n).copy()
+    sample_hover = '<br>Títulos incluidos: %{customdata:,}' if sample else ''
     colors = [('#A044E8' if active is not None and str(label)==active else
                VIOLET if active is None and i==0 else BLUE if i<5 else '#76B5F8')
               for i,label in enumerate(top[category])]
@@ -277,32 +303,37 @@ def bars(data: pd.DataFrame, category: str, value: str, title: str,
         labels = [decimal(x,precision) if precision else number(x) for x in top[value]]
         fig=go.Figure(go.Bar(x=top[value],y=top[category],orientation='h',
                              marker_color=colors,text=labels,textposition='outside',
-                             cliponaxis=False,
-                             hovertemplate='<b>%{y}</b><br>Valor: %{x:,.2f}<extra></extra>'))
+                             cliponaxis=False,customdata=top[sample] if sample else None,
+                             hovertemplate='<b>%{y}</b><br>Valor: %{x:,.2f}'+sample_hover+'<extra></extra>'))
         fig.update_xaxes(rangemode='tozero',title=None)
         fig.update_yaxes(showgrid=False,type='category')
         return configure(fig,title,height,l=155,r=78,b=40)
     labels=[decimal(x,precision) if precision else number(x) for x in top[value]]
     fig=go.Figure(go.Bar(x=top[category],y=top[value],marker_color=colors,
                          text=labels,textposition='outside',cliponaxis=False,
-                         hovertemplate='<b>%{x}</b><br>Valor: %{y:,.2f}<extra></extra>'))
+                         customdata=top[sample] if sample else None,
+                         hovertemplate='<b>%{x}</b><br>Valor: %{y:,.2f}'+sample_hover+'<extra></extra>'))
     fig.update_yaxes(rangemode='tozero')
     fig.update_xaxes(tickangle=-28,type='category')
     return configure(fig,title,height,l=50,r=30,b=85)
 
 
 def donut(df: pd.DataFrame) -> go.Figure:
+    title='Evaluar el equilibrio de la oferta'
     groups=df.type.value_counts()
     labels=[x for x in ('Movie','TV Show') if groups.get(x,0)>0]
     if not labels:
-        return no_data('Composición del catálogo')
+        return no_data(title,height=385)
+    movie_share=100*groups.get('Movie',0)/len(df)
+    series_share=100*groups.get('TV Show',0)/len(df)
+    title=chart_heading(title,f'Películas {decimal(movie_share,1)} % · Series {decimal(series_share,1)} %')
     fig=go.Figure(go.Pie(labels=labels,values=[int(groups[x]) for x in labels],
                          hole=.67,sort=False,marker=dict(colors=[BLUE if x=='Movie' else VIOLET for x in labels]),
                          textinfo='label+percent',textposition='outside',automargin=True,
                          hovertemplate='%{label}<br>%{value:,} títulos<br>%{percent}<extra></extra>'))
     fig.update_layout(annotations=[dict(x=.5,y=.5,text=number(df.content_id.nunique()),showarrow=False,
                                       font=dict(size=19,color=INK))])
-    fig=configure(fig,'Composición del catálogo',height=385,l=26,r=26,b=25)
+    fig=configure(fig,title,height=385,l=26,r=26,b=25)
     fig.update_layout(showlegend=True,legend=dict(orientation='h',y=-.07,x=.5,xanchor='center',
                                                    font=dict(color=MUTED,size=10)))
     return fig
@@ -312,9 +343,13 @@ def country_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
     # Una selección en estas barras filtra los demás gráficos; este gráfico
     # conserva el conjunto sin país para poder seleccionar otro país.
     countries = country_aggregates(base_df)
-    fig=bars(countries,'country_principal','contenidos','Países con mayor presencia',
+    title=ranking_heading(countries,'country_principal','contenidos','Detectar concentración por país','títulos')
+    fig=bars(countries,'country_principal','contenidos',title,
              height=385,n=10,active=active)
-    fig.update_layout(clickmode='event+select',dragmode='select')
+    # Con selección por puntos, el modo de arrastre «select» desactiva la selección con clic.
+    for trace in fig.data:
+        trace.customdata = [[country] for country in trace.y]
+    fig.update_layout(clickmode='event+select',dragmode='pan')
     return fig
 
 
@@ -330,11 +365,12 @@ def country_iso3(name: str) -> str | None:
 
 
 def map_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
+    title='Explorar la oferta por origen'
     countries=country_aggregates(base_df).copy()
     countries['iso']=countries.country_principal.map(country_iso3)
     countries=countries.dropna(subset=['iso'])
     if countries.empty:
-        return no_data('Mapa de países de origen')
+        return no_data(title,height=385)
     fig=px.scatter_geo(countries,locations='iso',locationmode='ISO-3',size='contenidos',
                        hover_name='country_principal',custom_data=['country_principal'],
                        projection='natural earth',size_max=30,
@@ -346,65 +382,74 @@ def map_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
                     countrycolor='#B6CAE1',showland=True,landcolor='#D1E8DD',
                     showocean=True,oceancolor='#A8D3F5',showlakes=False,
                     bgcolor='#FFFFFF',showframe=False)
-    fig=configure(fig,'Mapa de países de origen',height=385,l=8,r=8,b=8)
+    title=chart_heading(title,'Selecciona un país para comparar su catálogo')
+    fig=configure(fig,title,height=385,l=8,r=8,b=8)
     fig.update_layout(clickmode='event+select')
     return fig
 
 
-def quadrant(df: pd.DataFrame, minimum: int, min_median_votes: int=0) -> go.Figure:
-    g=genre_evidence(df,min_titles=minimum)
-    g=g.loc[g['votos_medianos'].ge(min_median_votes)]
+def quadrant(g: pd.DataFrame) -> go.Figure:
+    title='Cruzar oferta y popularidad'
+    g=g.dropna(subset=['popularidad_mediana'])
     if g.empty:
-        return no_data('Presencia y popularidad por género',height=365)
-    xlim=float(g.contenidos.mean())
-    ylim=float(g.popularidad.mean())
-    fig=go.Figure(go.Scatter(x=g.contenidos,y=g.popularidad,mode='markers',
+        return no_data(title,height=365)
+    fig=go.Figure(go.Scatter(x=g.contenidos,y=g.popularidad_mediana,mode='markers',
                              text=g.genre_principal,
                              marker=dict(size=12,color=BLUE,line=dict(color='#FFFFFF',width=1)),
-                             customdata=g[['valoracion','votos_medianos']].to_numpy(),
+                             customdata=g.assign(
+                                 valoracion_texto=g.valoracion_mediana.map(decimal)
+                             )[['valoracion_texto','votos_medianos','titulos_valorados']].to_numpy(),
                              hovertemplate='<b>%{text}</b><br>Contenidos: %{x:,}'
-                                           '<br>Popularidad media: %{y:.2f}'
-                                           '<br>Valoración: %{customdata[0]:.2f}'
-                                           '<br>Mediana de votos: %{customdata[1]:,.0f}<extra></extra>'))
-    fig.add_hline(y=ylim,line_dash='dot',line_color='#9B84B5',line_width=1.5)
-    fig.add_vline(x=xlim,line_dash='dot',line_color='#9B84B5',line_width=1.5)
+                                           '<br>Popularidad mediana: %{y:.2f}'
+                                           '<br>Valoración mediana: %{customdata[0]}'
+                                           '<br>Mediana de votos: %{customdata[1]:,.1f}'
+                                           '<br>Títulos valorados: %{customdata[2]:,}<extra></extra>'))
+    if len(g) > 1:
+        fig.add_hline(y=g.popularidad_mediana.median(),line_dash='dot',line_color='#9B84B5',line_width=1.5)
+        fig.add_vline(x=g.contenidos.median(),line_dash='dot',line_color='#9B84B5',line_width=1.5)
     fig.update_xaxes(title='Cantidad de títulos',rangemode='tozero')
-    fig.update_yaxes(title='Popularidad promedio',rangemode='tozero')
-    return configure(fig,'Presencia y popularidad por género',height=365,l=60,r=25,b=60)
+    fig.update_yaxes(title='Popularidad mediana',rangemode='tozero')
+    detail='Poca oferta y alta popularidad orientan qué probar' if len(g)>1 else 'La selección muestra un solo género'
+    return configure(fig,chart_heading(title,detail),height=365,l=60,r=25,b=60)
 
 
 def priority_chart(o: pd.DataFrame) -> go.Figure:
     """Compara una variable observada, no un índice comercial inventado."""
+    title='Elegir qué acción evaluar por género'
+    o = o.dropna(subset=['Popularidad mediana'])
     if o.empty:
-        return no_data('Géneros sujetos a evaluación editorial')
+        return no_data(title,height=385)
     top=o.head(8).iloc[::-1]
     categories={
-        'Evaluar expansión':VIOLET,
-        'Consolidar':BLUE,
-        'Revisar recepción':'#C68B15',
-        'Revisar oferta':'#64748B',
+        'Evaluar piloto':VIOLET,
+        'Mantener y medir':BLUE,
+        'Revisar exposición':'#64748B',
         'Monitorear':'#76B5F8',
     }
-    tooltip=top[['Títulos','Valoración media','Votos medianos','Foco de revisión']].to_numpy()
+    tooltip=top.assign(nota=top['Valoración mediana'].map(decimal))[
+        ['Títulos','nota','Votos medianos','Títulos valorados','Foco de revisión']
+    ].to_numpy()
     fig=go.Figure(go.Bar(
-        y=top['Género'], x=top['Popularidad media'],orientation='h',
+        y=top['Género'], x=top['Popularidad mediana'],orientation='h',
         marker_color=[categories.get(c,BLUE) for c in top['Foco de revisión']],
         text=top['Foco de revisión'],textposition='outside',cliponaxis=False,
         customdata=tooltip,
-        hovertemplate='<b>%{y}</b><br>Popularidad media: %{x:.2f}'
+        hovertemplate='<b>%{y}</b><br>Popularidad mediana: %{x:.2f}'
                       '<br>Títulos: %{customdata[0]:,}'
-                      '<br>Valoración media: %{customdata[1]:.2f}'
-                      '<br>Votos medianos por título: %{customdata[2]:,.0f}'
-                      '<br>Foco: %{customdata[3]}<extra></extra>'
+                      '<br>Valoración mediana: %{customdata[1]}'
+                      '<br>Votos medianos por título: %{customdata[2]:,.1f}'
+                      '<br>Títulos valorados: %{customdata[3]:,}'
+                      '<br>Foco: %{customdata[4]}<extra></extra>'
     ))
-    fig.update_xaxes(title='Popularidad media (métrica del dataset)',rangemode='tozero')
+    fig.update_xaxes(title='Popularidad mediana',rangemode='tozero')
     fig.update_yaxes(showgrid=False)
-    return configure(fig,'Géneros sujetos a evaluación editorial',height=385,l=150,r=143,b=60)
+    return configure(fig,title,height=385,l=150,r=143,b=60)
 
 
 def financial_chart(fin: pd.DataFrame) -> go.Figure:
+    title='Poner la recaudación en contexto'
     if fin.empty:
-        return no_data('Películas con mayor múltiplo de recaudación')
+        return no_data(title,height=385)
     top=fin.sort_values('multiplo',ascending=False).head(8).iloc[::-1]
     fig=go.Figure(go.Bar(y=top.title,x=top.multiplo,orientation='h',
                          marker_color=BLUE,text=[decimal(v,1)+'×' for v in top.multiplo],
@@ -412,30 +457,18 @@ def financial_chart(fin: pd.DataFrame) -> go.Figure:
                          hovertemplate='<b>%{y}</b><br>Recaudación / presupuesto: %{x:.2f}×<extra></extra>'))
     fig.update_yaxes(showgrid=False)
     fig.update_xaxes(title='Recaudación / presupuesto de producción (veces)',rangemode='tozero')
-    return configure(fig,'Películas con mayor múltiplo de recaudación',height=385,l=170,r=52,b=58)
+    return configure(fig,chart_heading(title,'Los ocho múltiplos más altos de la muestra'),height=385,l=170,r=52,b=58)
 
 
-def process_country_click(event, field: str) -> None:
-    """Aplica la selección Plotly a un filtro común, sin tocar el selectbox ya creado."""
-    if event is None:
-        return
-    try:
-        points=event['selection']['points']
-        if not points:
-            return
-        point=points[-1]
-        if field=='y':
-            value=str(point['y'])
-        else:
-            raw=point.get('customdata',[])
-            value=str(raw[0] if isinstance(raw,(list,tuple)) and raw else raw)
-        if not value or value=='None':
-            return
-        if st.session_state.clicked_country != value:
-            st.session_state.clicked_country=value
-            st.rerun()
-    except (KeyError,IndexError,TypeError,ValueError):
-        pass
+def apply_country_selection(chart_key: str) -> None:
+    """Actualiza el selector antes de que Streamlit vuelva a dibujar los filtros."""
+    event = st.session_state.get(chart_key, {})
+    points = event.get('selection', {}).get('points', [])
+    if points:
+        countries = points[-1].get('customdata')
+        if countries and countries[0] != st.session_state.filters_country:
+            st.session_state.filters_country = countries[0]
+            reset_country_charts()
 
 
 @st.cache_data(show_spinner='Cargando catálogo…')
@@ -443,7 +476,7 @@ def load_default() -> pd.DataFrame:
     return load_data(DATA)
 
 if not DATA.exists():
-    st.error('No se encontró data/STREAMVIEW_POWERBI.csv. Extrae todo el ZIP y abre la carpeta correcta.')
+    st.error('No se encontró datos/STREAMVIEW_POWERBI.csv. Abre la carpeta completa del proyecto.')
     st.stop()
 try:
     all_data=load_default()
@@ -457,15 +490,14 @@ TYPES=['Movie','TV Show']
 
 for key,val in {
     'filters_types':TYPES[:], 'filters_genre':'Todos','filters_country':'Todos',
-    'filters_years':(min_year,max_year), 'clicked_country':None,
+    'filters_years':(min_year,max_year),
     'country_chart_nonce':0, 'view':'Resumen Ejecutivo',
 }.items():
     if key not in st.session_state:
         st.session_state[key]=val
 
 
-def clear_clicked():
-    st.session_state.clicked_country=None
+def reset_country_charts():
     st.session_state.country_chart_nonce+=1
 
 
@@ -474,11 +506,11 @@ def reset_filters():
     st.session_state.filters_genre='Todos'
     st.session_state.filters_country='Todos'
     st.session_state.filters_years=(min_year,max_year)
-    clear_clicked()
+    reset_country_charts()
 
 def clear_country_button():
     st.session_state.filters_country='Todos'
-    clear_clicked()
+    reset_country_charts()
 
 with st.container(key='brand_bar'):
     logo_col,hero_col=st.columns([.39,.61],gap='medium',vertical_alignment='center')
@@ -514,7 +546,7 @@ with st.container(key='filters_band'):
     with f2:
         st.selectbox('Género principal',genre_opts,key='filters_genre')
     with f3:
-        st.selectbox('País principal',country_opts,key='filters_country',on_change=clear_clicked)
+        st.selectbox('País principal',country_opts,key='filters_country',on_change=reset_country_charts)
     with f4:
         st.slider('Periodo de estreno',min_year,max_year,key='filters_years')
     with f5:
@@ -523,7 +555,7 @@ with st.container(key='filters_band'):
 base_df=filter_data(all_data,types=st.session_state.filters_types,
                     years=st.session_state.filters_years,
                     genre=st.session_state.filters_genre)
-active_country=st.session_state.clicked_country or st.session_state.filters_country
+active_country=st.session_state.filters_country
 filtered=filter_data(base_df,country=active_country)
 metrics=portfolio_metrics(filtered)
 
@@ -543,16 +575,18 @@ if filtered.empty:
 if view=='Resumen Ejecutivo':
     kcols=st.columns(7,gap='small')
     entries=[
-        ('Total contenidos',number(metrics['total']),''),
-        ('Total películas',number(metrics['movies']),''),
-        ('Total series',number(metrics['series']),''),
-        ('Valoración promedio',decimal(metrics['rating']),'blue'),
-        ('Popularidad promedio',decimal(metrics['popularity']),'blue'),
-        ('Recaudación / presupuesto',decimal(metrics['revenue_budget_ratio'])+'×' if metrics['revenue_budget_ratio'] else '—','finance'),
-        ('Ingresos − presupuesto',short_amount(metrics['revenue_budget_delta']),'finance'),
+        ('Total contenidos',number(metrics['total']),'',''),
+        ('Total películas',number(metrics['movies']),'',''),
+        ('Total series',number(metrics['series']),'',''),
+        ('Valoración mediana',decimal(metrics['rating_median']),'blue',
+         f'Media {decimal(metrics["rating"])} · {number(metrics["rating_titles"])} títulos valorados'),
+        ('Popularidad mediana',decimal(metrics['popularity_median']),'blue',
+         f'Media {decimal(metrics["popularity"])} · {number(metrics["popularity_titles"])} títulos'),
+        ('Recaudación / presupuesto',decimal(metrics['revenue_budget_ratio'])+'×' if metrics['revenue_budget_ratio'] else '—','finance',''),
+        ('Ingresos − presupuesto',short_amount(metrics['revenue_budget_delta']),'finance',''),
     ]
-    for c,(label,value,kind) in zip(kcols,entries):
-        with c: metric(label,value,kind)
+    for c,(label,value,kind,suffix) in zip(kcols,entries):
+        with c: metric(label,value,kind,suffix)
 
   
     with st.container(key="kpi_help"):
@@ -560,9 +594,9 @@ if view=='Resumen Ejecutivo':
             st.markdown("""
 **Composición del catálogo:** los indicadores de contenidos, películas y series representan la cantidad de títulos únicos que cumplen los filtros seleccionados.
 
-**Valoración promedio:** promedio de las calificaciones registradas para los contenidos seleccionados.
+**Valoración mediana:** valor central de las notas de 0 a 10 de títulos con más de cero votos. La media y el número de títulos valorados usan la misma muestra.
 
-**Popularidad promedio:** índice relativo de popularidad registrado en la base de datos. No equivale a visualizaciones ni suscripciones.
+**Popularidad mediana:** valor central del índice de popularidad de los títulos con datos. La tarjeta también muestra la media y el tamaño de esa muestra.
 
 **Recaudación / presupuesto:** relación entre la recaudación acumulada y el presupuesto acumulado de películas con datos financieros válidos. Se expresa como múltiplo.
 
@@ -577,17 +611,18 @@ if view=='Resumen Ejecutivo':
     with b:
         with st.container(key='chart_genres'):
             gg=genre_aggregates(filtered)
-            st.plotly_chart(bars(gg,'genre_principal','contenidos','Géneros con mayor presencia',
+            title=ranking_heading(gg,'genre_principal','contenidos','Medir la concentración de la oferta','títulos')
+            st.plotly_chart(bars(gg,'genre_principal','contenidos',title,
                                  height=385),use_container_width=True,config={'displayModeBar':False})
     with c:
         with st.container(key='chart_countries'):
             # Este gráfico no usa el filtro país para permitir cambiar a otro de un solo clic.
-            event=st.plotly_chart(country_chart(base_df,active_country if active_country!='Todos' else None),
-                                  use_container_width=True,config={'displayModeBar':False},
-                                  key=f'country_bar_{st.session_state.country_chart_nonce}',
-                                  on_select='rerun',selection_mode='points')
-            process_country_click(event,'y')
-    st.markdown('<div class="sv-mini">💡 Haz clic en una barra del gráfico de países: el resto del dashboard se actualizará. También puedes elegir un país en los filtros superiores.</div>',unsafe_allow_html=True)
+            bar_key=f'country_bar_{st.session_state.country_chart_nonce}'
+            st.plotly_chart(country_chart(base_df,active_country if active_country!='Todos' else None),
+                            use_container_width=True,config={'displayModeBar':False},key=bar_key,
+                            on_select=lambda: apply_country_selection(bar_key),selection_mode='points')
+    st.markdown('<div class="sv-mini">El gráfico de países mantiene todos los orígenes de la selección de tipo, género y periodo. '
+                'Haz clic en una barra para aplicar ese país al resto del tablero.</div>',unsafe_allow_html=True)
 
     genre_name,genre_count=most_common_genre(filtered)
     country_name,country_count=most_common_country(filtered)
@@ -611,92 +646,91 @@ if view=='Resumen Ejecutivo':
         tbl=filtered[['title','type','release_year','genre_principal','country_principal',
                       'popularity','vote_average','vote_count']].copy()
         tbl=tbl.sort_values('popularity',ascending=False).head(50)
+        tbl['vote_average']=valid_ratings(tbl)
         tbl.columns=['Título','Tipo','Estreno','Género','País principal','Popularidad','Valoración','Votos']
         st.dataframe(tbl,use_container_width=True,hide_index=True)
 
 elif view=='Potencial de contenido':
-    controls=st.columns([1,1,1],gap='medium')
+    controls=st.columns(2,gap='medium')
     with controls[0]:
         min_genre=st.select_slider('Títulos mínimos por género',
-                                   options=[1,25,50,100,200,400],value=100,
-                                   help='Se incluyen solamente géneros principales con al menos esta cantidad de títulos.')
+                                   options=[1,25,50,100,200,400],value=1,
+                                   help='Ajuste para explorar los gráficos de esta vista.')
     with controls[1]:
-        min_median_votes=st.select_slider('Mediana mínima de votos por género',
-                                         options=[0,5,10,20,50,100],value=10,
-                                         help='Exige que la mediana de votos por título del género alcance este valor.')
-    with controls[2]:
         min_language=st.select_slider('Títulos mínimos por idioma',
                                       options=[1,10,20,30,50,100],value=30)
 
-    genre_all=genre_evidence(filtered,min_titles=min_genre)
-    g=genre_all.loc[genre_all['votos_medianos'].ge(min_median_votes)]
-    excluded=len(genre_all)-len(g)
-    st.markdown('<div class="sv-mini"><strong>Criterio de lectura:</strong> se comparan géneros con suficiente presencia y respaldo de votos; '
-                'la popularidad no equivale a reproducciones de StreamView. '
-                f'Géneros incluidos: <strong>{number(len(g))}</strong>; excluidos por votos: <strong>{number(excluded)}</strong>.</div>',
+    g=genre_evidence(filtered,min_titles=min_genre)
+    g=g.loc[g['genre_principal'].ne('Unknown')]
+    st.markdown('<div class="sv-mini">La popularidad viene del catálogo. Los votos solo dan contexto a la valoración. '
+                f'Géneros con nombre en esta vista: <strong>{number(len(g))}</strong>.</div>',
                 unsafe_allow_html=True)
     one,two,three=st.columns(3,gap='medium')
     with one:
         with st.container(key='chart_popularity'):
-            st.plotly_chart(bars(g,'genre_principal','popularidad','Géneros con mayor popularidad media',
-                                 horizontal=False,precision=1,height=385),
+            title=ranking_heading(g,'genre_principal','popularidad_mediana','Detectar géneros con visibilidad','de mediana',2)
+            st.plotly_chart(bars(g,'genre_principal','popularidad_mediana',title,
+                                 horizontal=False,precision=1,height=385,sample='titulos_con_popularidad'),
                             use_container_width=True,config={'displayModeBar':False})
     with two:
         with st.container(key='chart_map'):
-            map_event=st.plotly_chart(map_chart(base_df,active_country if active_country!='Todos' else None),
-                                      use_container_width=True,config={'displayModeBar':False},
-                                      key=f'country_map_{st.session_state.country_chart_nonce}',
-                                      on_select='rerun',selection_mode='points')
-            process_country_click(map_event,'customdata')
+            map_key=f'country_map_{st.session_state.country_chart_nonce}'
+            st.plotly_chart(map_chart(base_df,active_country if active_country!='Todos' else None),
+                            use_container_width=True,config={'displayModeBar':False},key=map_key,
+                            on_select=lambda: apply_country_selection(map_key),selection_mode='points')
     with three:
         with st.container(key='chart_rating'):
-            st.plotly_chart(bars(g,'genre_principal','valoracion','Géneros con mejor valoración',
-                                 precision=2,height=385),
+            title=ranking_heading(g,'genre_principal','valoracion_mediana','Comparar la recepción por género','de mediana',2)
+            st.plotly_chart(bars(g,'genre_principal','valoracion_mediana',title,
+                                 precision=2,height=385,sample='titulos_valorados'),
                             use_container_width=True,config={'displayModeBar':False})
 
     left,right=st.columns([1.15,1],gap='medium')
     with left:
         langs=languages_for_chart(filtered,min_titles=min_language)
         with st.container(key='chart_languages'):
-            st.plotly_chart(bars(langs,'idioma_etiqueta','popularidad',
-                                 'Idiomas con mayor popularidad media',
-                                 horizontal=False,precision=1,height=365),
+            title=ranking_heading(langs,'idioma_etiqueta','popularidad_mediana','Explorar oportunidades por idioma','de mediana',2)
+            st.plotly_chart(bars(langs,'idioma_etiqueta','popularidad_mediana',
+                                 title,
+                                 horizontal=False,precision=1,height=365,sample='titulos_con_popularidad'),
                             use_container_width=True,config={'displayModeBar':False})
     with right:
         with st.container(key='chart_scatter'):
-            st.plotly_chart(quadrant(filtered,min_genre,min_median_votes),use_container_width=True,
+            st.plotly_chart(quadrant(g),use_container_width=True,
                             config={'displayModeBar':False})
     st.markdown('<div class="sv-mini">📍 El mapa utiliza el país principal informado para cada título. El país se puede seleccionar desde el mapa o desde el filtro superior.</div>',unsafe_allow_html=True)
 
     ic1,ic2=st.columns(2,gap='medium')
     with ic1:
-        high=g.sort_values('popularidad',ascending=False).iloc[0] if not g.empty else None
-        if high is not None:
+        ranked=g.dropna(subset=['popularidad_mediana']).nlargest(1,'popularidad_mediana')
+        if not ranked.empty:
+            high=ranked.iloc[0]
             insight('EVIDENCIA PARA PROGRAMACIÓN Y CONTENIDOS',
                     f'Entre los géneros que cumplen los filtros de muestra, '
-                    f'{high["genre_principal"]} registra la mayor popularidad media '
-                    f'({decimal(high["popularidad"],1)}), con {number(high["contenidos"])} títulos '
-                    f'y una valoración promedio de {decimal(high["valoracion"],2)}. '
+                    f'{high["genre_principal"]} registra la mayor popularidad mediana '
+                    f'({decimal(high["popularidad_mediana"],1)}), con {number(high["contenidos"])} títulos '
+                    f'y una valoración mediana de {decimal(high["valoracion_mediana"],2)} '
+                    f'({number(high["titulos_valorados"])} títulos valorados). '
                     'Se recomienda evaluar el grupo junto con su volumen de votos y costos de adquisición.')
         else:
             insight('EVIDENCIA PARA PROGRAMACIÓN Y CONTENIDOS',
-                    'Los criterios de muestra no dejan géneros comparables. Reduce los mínimos o amplía el periodo.')
+                    'Amplía la selección para ver géneros con datos de popularidad.')
     with ic2:
         insight('ALCANCE Y FIABILIDAD DE LOS RESULTADOS',
                 'La popularidad y valoración son atributos de un catálogo de origen externo. '
-                'Los umbrales de títulos y votos reducen el riesgo de comparaciones basadas en categorías pequeñas, '
-                'pero no convierten estas medidas en reproducciones, satisfacción ni retención de StreamView. '
-                'Los rankings por idioma utilizan un mínimo de títulos, pero requieren una revisión adicional del volumen de votos.')
+                'Un género con pocos títulos o valoraciones puede cambiar de posición con pocos registros adicionales. '
+                'Para decidir promoción o licencias, contrasta esta señal con exposición, consumo y costos internos.')
 
     with st.expander('Explorar y comparar títulos',expanded=False):
         t1,t2,t3=st.columns([1.5,1,1])
         with t1: title_query=st.text_input('Buscar título',placeholder='Ej. Inception')
-        with t2: min_votes=st.number_input('Votos mínimos',min_value=0,max_value=100000,value=100,step=100)
+        with t2: min_votes=st.number_input('Votos mínimos',min_value=0,max_value=100000,value=0,step=100)
         with t3: order=st.selectbox('Ordenar por',['Popularidad','Valoración','Votos'])
         table_df=filtered.copy()
         if title_query:
             table_df=table_df[table_df.title.fillna('').str.contains(title_query,case=False,regex=False)]
         table_df=table_df.loc[table_df.vote_count.fillna(0).ge(min_votes)]
+        table_df=table_df.assign(vote_average=valid_ratings(table_df))
         order_col={'Popularidad':'popularity','Valoración':'vote_average','Votos':'vote_count'}[order]
         table_df=table_df.sort_values(order_col,ascending=False).head(80)
         view_cols=['title','type','release_year','genre_principal','country_principal',
@@ -706,130 +740,87 @@ elif view=='Potencial de contenido':
         st.dataframe(table_df,use_container_width=True,hide_index=True)
 
 else:
-    # Decisiones con indicadores calculados sobre universos explícitos y comparables.
-    eligible_genres=genre_evidence(filtered,min_titles=100)
-    editorial=genre_decision_matrix(filtered,min_titles=100,min_median_votes=10)
-    fin=comparable_movies(filtered,min_budget=1_000_000,min_votes=100)
-    fin_kpi=financial_comparison_metrics(filtered,min_budget=1_000_000,min_votes=100)
-    kp=st.columns(4,gap='small')
-    with kp[0]:
-        metric('Géneros con muestra suficiente',number(len(eligible_genres)),'blue',
-               'Al menos 100 títulos por género principal')
-    with kp[1]:
-        metric('Películas comparables',number(fin_kpi['eligible']),'finance',
-               'Presupuesto ≥ 1 millón; ingresos > 0; ≥100 votos')
-    with kp[2]:
-        coverage=fin_kpi['coverage']
-        metric('Cobertura de la muestra financiera',decimal(coverage*100,1)+' %' if coverage is not None else '—','blue',
-               'Películas comparables / películas del segmento')
-    with kp[3]:
-        multiple=fin_kpi['gross_multiple']
-        metric('Recaudación / presupuesto',decimal(multiple)+'×' if multiple is not None else '—','finance',
-               'Múltiplo bruto de la misma muestra comparable')
+    editorial=genre_decision_matrix(filtered)
+    comparable=editorial.loc[
+        editorial['Foco de revisión'].ne('Validar clasificación')
+    ].dropna(subset=['Popularidad mediana'])
+    population=len(filtered)
+    unclassified=int(filtered['genre_principal'].isin(['No informado','Unknown']).sum())
+    no_country=int(filtered['country_principal'].eq('No informado').sum())
 
-    st.markdown('<div class="sv-mini"><strong>Interpretación de los KPI:</strong> '
-                f'{number(len(eligible_genres))} géneros con ≥100 títulos no significa que todos tengan respaldo suficiente de votos. '
-                f'La matriz editorial incluye {number(len(editorial))} géneros, que cumplen además mediana de ≥10 votos por título. '
-                'Los criterios financieros se aplican solo a películas y son iguales en los dos indicadores económicos de esta página.</div>',
-                unsafe_allow_html=True)
-    st.write('')
+    if not editorial.empty:
+        by_genre=editorial.set_index('Género')
+        options=by_genre.index.tolist()
+        default=options.index('Sci-Fi & Fantasy') if 'Sci-Fi & Fantasy' in options else 0
+        selected=st.selectbox('Género para revisar',options,index=default)
+        focus=by_genre.loc[selected]
+        action=focus['Foco de revisión']
+        steps={
+            'Evaluar piloto': 'Prueba primero la promoción de títulos disponibles. Mide reproducciones por impresión frente a un grupo comparable antes de negociar licencias.',
+            'Mantener y medir': 'Mantén la oferta actual y mide alcance y reproducciones antes de dedicar más presupuesto al género.',
+            'Revisar exposición': 'Revisa impresiones y ubicación en la plataforma antes de cambiar el catálogo. Una señal baja puede deberse a poca exposición.',
+            'Monitorear': 'Revisa la señal en la próxima actualización y recopila datos de consumo antes de asignar presupuesto.',
+            'Sin comparación': 'Amplía los filtros para comparar el género con otras alternativas.',
+            'Validar clasificación': 'Corrige la etiqueta del género antes de recomendar una acción editorial.',
+            'Sin dato de popularidad': 'Completa los datos de popularidad antes de usar este género en la comparación.',
+        }
+        decision,risk=st.columns(2,gap='medium')
+        with decision:
+            insight(f'{selected} · {action}',steps[action])
+        with risk:
+            insight('QUÉ RESPALDA ESTA LECTURA',
+                    f'{number(focus["Títulos"])} títulos ({decimal(focus["Participación (%)"],2)} % del segmento). '
+                    f'Popularidad mediana {decimal(focus["Popularidad mediana"])}. '
+                    f'Valoración mediana {decimal(focus["Valoración mediana"])} con '
+                    f'{number(focus["Títulos valorados"])} títulos valorados y mediana de '
+                    f'{decimal(focus["Votos medianos"],1)} votos por título. '
+                    'La valoración aporta contexto. La acción editorial se basa en oferta y popularidad.')
+        if selected in ('Sci-Fi & Fantasy','Soap') and {'Sci-Fi & Fantasy','Soap'}.issubset(by_genre.index):
+            examples=by_genre.loc[['Sci-Fi & Fantasy','Soap']]
+            if examples['Foco de revisión'].eq('Evaluar piloto').all():
+                sci_fi,soap=examples['Votos medianos']
+                st.caption(f'Ambos géneros ameritan evaluación. Para elegir por dónde empezar, '
+                           f'considera el respaldo de la valoración: {decimal(sci_fi,1)} votos medianos por título '
+                           f'en Sci-Fi & Fantasy y {decimal(soap,1)} en Soap. Revisa primero el consumo interno disponible.')
+    else:
+        st.info('Amplía los filtros para revisar géneros del catálogo.')
 
-    p1,p2=st.columns(2,gap='medium')
-    with p1:
-        with st.container(key='chart_priority'):
-            st.plotly_chart(priority_chart(editorial),use_container_width=True,config={'displayModeBar':False})
-    with p2:
-        with st.container(key='chart_financial'):
-            st.plotly_chart(financial_chart(fin),use_container_width=True,config={'displayModeBar':False})
-    st.markdown('<div class="sv-mini"><strong>Criterios:</strong> el análisis editorial requiere '
-                '≥100 títulos por género y una mediana de ≥10 votos por título. '
-                'La comparación de películas exige presupuesto ≥1 millón, ingresos positivos y ≥100 votos. '
-                'El múltiplo expresa recaudación/presupuesto de producción, <strong>no ROI neto ni ganancias de StreamView</strong>.</div>',
-                unsafe_allow_html=True)
+    st.markdown('#### Riesgos antes de decidir')
+    bias,coverage,impact=st.columns(3,gap='medium')
+    with bias:
+        insight('VISIBILIDAD Y CONSUMO',
+                'La popularidad puede reflejar visibilidad previa. El catálogo carece de impresiones y reproducciones de StreamView. Usa un piloto con exposición comparable.')
+    with coverage:
+        insight('COBERTURA Y CLASIFICACIÓN',
+                f'{number(unclassified)} títulos sin género principal utilizable y {number(no_country)} sin país principal informado de {number(population)} títulos. '
+                'Revisa etiquetas y tamaños de grupo antes de comparar categorías.')
+    with impact:
+        insight('COSTO DE UNA DECISIÓN',
+                'Una licencia compromete presupuesto. Mide primero reproducciones por impresión en títulos disponibles y revisa costos y margen esperado antes de ampliar.')
 
-    s1,s2=st.columns(2,gap='medium')
-    with s1:
-        expand=editorial.loc[editorial['Foco de revisión'].eq('Evaluar expansión')]
-        lead=expand.iloc[0] if not expand.empty else (editorial.iloc[0] if not editorial.empty else None)
-        if lead is not None:
-            insight('RECOMENDACIÓN PRELIMINAR · EQUIPO DE CONTENIDOS',
-                    f'Evaluar el género {lead["Género"]} como candidato de revisión editorial: '
-                    f'{number(lead["Títulos"])} títulos ({decimal(lead["Participación (%)"],1)} % del segmento), '
-                    f'popularidad media {decimal(lead["Popularidad media"],1)} y valoración '
-                    f'{decimal(lead["Valoración media"],2)}. '
-                    'Contrastar estos resultados con costos de licencia y consumo real antes de decidir una adquisición.')
-        else:
-            insight('RECOMENDACIÓN PRELIMINAR · EQUIPO DE CONTENIDOS',
-                    'La selección no contiene géneros con muestra y respaldo de votos suficientes. '
-                    'No corresponde emitir una recomendación de adquisición con la evidencia disponible.')
-    with s2:
-        if fin_kpi['total_films']:
-            insight('COBERTURA Y CAUTELA · GERENCIA',
-                    f'Solo {number(fin_kpi["eligible"])} de {number(fin_kpi["total_films"])} películas '
-                    f'({decimal(fin_kpi["coverage"]*100,1)} %) cumplen los criterios comparativos. '
-                    f'La relación agregada recaudación/presupuesto es {decimal(multiple,2)}× '
-                    'en ese grupo. No debe interpretarse como beneficio de la plataforma; '
-                    'se requiere validar la completitud y origen de los datos antes de usarlo para negociar.')
-        else:
-            insight('COBERTURA Y CAUTELA · GERENCIA',
-                    'La selección no contiene películas; por lo tanto, no es posible comparar presupuesto y recaudación. '
-                    'La revisión editorial puede continuar sin indicadores financieros.')
-
-    st.markdown('<div class="sv-table-title">Matriz de evidencia para decisiones de contenido</div>',unsafe_allow_html=True)
+    if len(comparable) > 1:
+        title_reference=float(comparable['Títulos'].median())
+        st.caption(f'Referencias con los filtros activos. Mediana entre géneros comparables: '
+                   f'{decimal(title_reference,0 if title_reference.is_integer() else 1)} títulos '
+                   f'y {decimal(comparable["Popularidad mediana"].median())} de popularidad. '
+                   'Estas referencias orientan la revisión de la oferta; cambiarán con los filtros.')
+    st.plotly_chart(priority_chart(editorial),use_container_width=True,config={'displayModeBar':False})
     st.dataframe(editorial,use_container_width=True,hide_index=True,
-                 column_config={'Títulos':st.column_config.NumberColumn(format='%d'),
-                                'Participación (%)':st.column_config.NumberColumn(format='%.1f'),
-                                'Popularidad media':st.column_config.NumberColumn(format='%.2f'),
-                                'Valoración media':st.column_config.NumberColumn(format='%.2f'),
-                                'Votos medianos':st.column_config.NumberColumn(format='%.0f')})
-    st.markdown('<div class="sv-mini"><strong>Cómo se construye la matriz:</strong> cada fila representa '
-                'un género principal con al menos 100 títulos y mediana de al menos 10 votos. '
-                'El foco editorial se asigna comparando popularidad, valoración y presencia con '
-                'las medianas de los géneros elegibles, siempre dentro de los filtros activos. '
-                'Son señales exploratorias, <strong>no una clasificación de rentabilidad ni una predicción de éxito</strong>.</div>',
-                unsafe_allow_html=True)
+                 column_config={'Participación (%)':st.column_config.NumberColumn(format='%.2f'),
+                                'Popularidad mediana':st.column_config.NumberColumn(format='%.2f'),
+                                'Valoración mediana':st.column_config.NumberColumn(format='%.2f'),
+                                'Cobertura de valoración (%)':st.column_config.NumberColumn(format='%.1f'),
+                                'Votos medianos':st.column_config.NumberColumn(format='%.1f')})
 
-    val1,val2=st.columns(2,gap='medium')
-    with val1:
-        insight('VALOR PARA EL NEGOCIO · IMPACTO ESPERADO',
-                'Reducir tiempo de exploración del catálogo, documentar criterios de selección '
-                'y concentrar la revisión editorial en grupos con respaldo cuantitativo. '
-                'Estos beneficios están propuestos, todavía no medidos en operación.')
-    with val2:
-        insight('CÓMO VALIDAREMOS EL RESULTADO',
-                'Registrar una línea base del tiempo que tarda el equipo en evaluar un género; '
-                'medir la proporción de recomendaciones con evidencia documentada y revisar '
-                'la completitud de los metadatos en cada actualización del catálogo.')
-
-    with st.expander('Evaluación crítica, mitigaciones y plan de mejora',expanded=False):
-        st.markdown('''
-**Fortalezas verificables**
-
-- Catálogo integrado a nivel de título, con claves únicas.
-- Cruce de cantidad, popularidad y valoración mediante filtros y navegación comunes.
-- Selección geográfica aplicada a los demás gráficos y métricas.
-
-**Limitaciones y mitigaciones**
-
-- No hay registros de reproducciones, suscripciones ni retención: no atribuir resultados a engagement o fidelización real.
-- Un solo país y género principales pueden simplificar títulos multivalor: documentar el criterio e incorporar tablas puente en una fase posterior.
-- Presupuestos nulos o simbólicos pueden inflar multiplicadores: mostrar cobertura y umbrales explícitos, sin modificar la base.
-- Los promedios pueden estar influidos por muestras pequeñas: exigir mínimos de títulos y considerar volumen de votos.
-
-**Mejoras priorizadas**
-
-1. Verificar calidad, cobertura y origen de cada variable (prioridad alta).
-2. Incorporar datos de visualizaciones y comportamiento real de usuarios si están disponibles (prioridad alta).
-3. Validar hipótesis editoriales con expertos y seguimiento de indicadores (prioridad media).
-4. Ampliar atribución de géneros y países mediante relaciones multivalor (prioridad media).
-
-**KPIs para evaluar el impacto futuro (propuestas, aún sin línea base)**
-
-- Tiempo medio para preparar un análisis editorial (minutos).
-- Porcentaje de recomendaciones respaldadas por evidencia documentada.
-- Porcentaje de registros con metadatos completos.
-- Si se integran datos operativos: reproducción por título, retención y uso de recomendaciones.
-''')
-
-# Se quitó el pie de página de fuente para evitar saturar la presentación.
-# Las advertencias sobre el origen y alcance de los datos permanecen en el análisis.
+    with st.expander('Contexto financiero de películas'):
+        fin=comparable_movies(filtered,min_votes=0)
+        fin_kpi=financial_comparison_metrics(filtered,min_votes=0)
+        if fin_kpi['eligible']:
+            st.markdown(f'Películas con datos financieros válidos, presupuesto de al menos 1 millón y recaudación positiva. '
+                        f'Cubren **{number(fin_kpi["eligible"])} de {number(fin_kpi["total_films"])} películas** '
+                        f'({decimal(fin_kpi["coverage"]*100,1)} %). '
+                        f'Múltiplo agregado **{decimal(fin_kpi["gross_multiple"])}×** y mediano '
+                        f'**{decimal(fin_kpi["median_multiple"])}×**. La recaudación es cinematográfica.')
+            st.plotly_chart(financial_chart(fin),use_container_width=True,config={'displayModeBar':False})
+        else:
+            st.info('La selección no contiene películas con información financiera comparable.')
