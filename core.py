@@ -11,12 +11,13 @@ from pathlib import Path
 
 import pandas as pd
 
+from country_labels import spanish_country
+
 REQUIRED = {
     "content_id", "type", "release_year", "genre_principal", "country_principal",
     "language", "popularity", "vote_average", "vote_count", "budget", "revenue",
     "datos_financieros_validos",
 }
-
 
 def load_data(source: str | Path | BytesIO) -> pd.DataFrame:
     """Carga CSV exportado por ETL (UTF-8-SIG, ;, decimal coma)."""
@@ -29,6 +30,7 @@ def load_data(source: str | Path | BytesIO) -> pd.DataFrame:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     for col in ("type", "genre_principal", "country_principal", "language"):
         df[col] = df[col].fillna("No informado").astype(str).str.strip().replace("", "No informado")
+    df["country_principal"] = df["country_principal"].map(spanish_country)
     if df["content_id"].isna().any() or df["content_id"].duplicated().any():
         raise ValueError("Se detectaron content_id nulos o duplicados.")
     return df

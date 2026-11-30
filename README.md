@@ -50,6 +50,7 @@ Es importante considerar que:
 - Para las comparaciones por género y país se utiliza una **categoría principal por título**. Esto simplifica los gráficos, pero no refleja todas las categorías asociadas a cada obra.
 - Los análisis financieros se limitan a películas con datos suficientes. La relación **recaudación/presupuesto** es un múltiplo bruto, no una medida de ganancias netas ni de rentabilidad de la plataforma.
 - La vista de exploración incluye todos los géneros e idiomas informados de la selección desde el primer título. Las barras resumen hasta diez categorías por indicador y las tablas muestran el detalle completo. En la matriz editorial, los votos documentan el respaldo de la valoración.
+- El selector, el mapa y las barras usan nombres de países en español. Los 373 títulos de Sci-Fi & Fantasy corresponden a series. La fuente clasifica por separado las películas de Science Fiction y Fantasy.
 
 Por estas razones, las recomendaciones del dashboard se plantean como **orientaciones para la evaluación de alternativas**, no como decisiones automáticas ni resultados comerciales comprobados.
 
@@ -95,6 +96,7 @@ StreamView_Analytics/
 ├── analytics.py           # Análisis complementarios y criterios de comparación
 ├── core.py                # Lectura de datos, filtros e indicadores
 ├── budget.py              # Presupuesto mediano de producción
+├── country_labels.py      # Nombres de países de la fuente en español
 ├── requirements.txt       # Dependencias de Python
 ├── README.md
 ├── StreamView_EFT_Informe.docx

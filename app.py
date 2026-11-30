@@ -15,6 +15,7 @@ import streamlit as st
 
 from core import load_data, filter_data, portfolio_metrics, genre_aggregates, country_aggregates, valid_ratings
 from budget import production_budget
+from country_labels import COUNTRY_EN, spanish_country
 from analytics import (
     most_common_genre, most_common_country, opportunities,
     comparable_movies, languages_for_chart, genre_evidence,
@@ -281,8 +282,6 @@ def ranking_heading(data: pd.DataFrame, category: str, value: str, purpose: str,
     if leaders.empty:
         return purpose
     leader = str(leaders.iloc[0])
-    if leader == 'United States of America':
-        leader = 'Estados Unidos'
     subject = leader if len(leaders) == 1 else f'{number(len(leaders))} categorías empatadas'
     result = decimal(maximum,precision) if precision else number(maximum)
     return chart_heading(purpose, f'{subject} · {result} {unit}')
@@ -355,12 +354,14 @@ def country_chart(base_df: pd.DataFrame, active: str | None) -> go.Figure:
 
 
 def country_iso3(name: str) -> str | None:
+    english = COUNTRY_EN.get(name, name)
     aliases={'United States of America':'USA','South Korea':'KOR','Russia':'RUS',
-             'Turkey':'TUR','Palestinian Territory':'PSE','Macedonia':'MKD','Cote D\'Ivoire':'CIV'}
-    if name in aliases:
-        return aliases[name]
+             'Turkey':'TUR','Palestinian Territory':'PSE','Macedonia':'MKD','Cote D\'Ivoire':'CIV',
+             'Faeroe Islands':'FRO','St. Kitts and Nevis':'KNA'}
+    if english in aliases:
+        return aliases[english]
     try:
-        return pycountry.countries.lookup(name).alpha_3
+        return pycountry.countries.lookup(english).alpha_3
     except LookupError:
         return None
 
@@ -473,14 +474,15 @@ def apply_country_selection(chart_key: str) -> None:
 
 
 @st.cache_data(show_spinner='Cargando catálogo…')
-def load_default() -> pd.DataFrame:
-    return load_data(DATA)
+def load_catalog_es() -> pd.DataFrame:
+    data = load_data(DATA)
+    return data.assign(country_principal=data['country_principal'].map(spanish_country))
 
 if not DATA.exists():
     st.error('No se encontró datos/STREAMVIEW_POWERBI.csv. Abre la carpeta completa del proyecto.')
     st.stop()
 try:
-    all_data=load_default()
+    all_data=load_catalog_es()
 except (OSError,ValueError,pd.errors.ParserError) as exc:
     st.error(f'Error al abrir el catálogo: {exc}')
     st.stop()
